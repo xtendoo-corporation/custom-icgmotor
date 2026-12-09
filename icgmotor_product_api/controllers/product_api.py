@@ -1,0 +1,168 @@
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0)
+"""Endpoints de artículos y familias para el programa externo.
+
+GET  /api/icgmotor/v1/families   -> lista de familias
+POST /api/icgmotor/v1/families   -> alta/modificación por lotes  {"familias": [...]}
+GET  /api/icgmotor/v1/products   -> lista paginada de artículos
+POST /api/icgmotor/v1/products   -> alta/modificación por lotes  {"articulos": [...]}
+
+Ver README_API.md para el contrato completo.
+"""
+
+import logging
+
+from odoo import fields, http
+from odoo.exceptions import UserError
+from odoo.http import request
+
+from odoo.addons.icgmotor_api.controllers.main import (
+    API_PREFIX,
+    ApiError,
+    IcgmotorApiMixin,
+)
+
+_logger = logging.getLogger(__name__)
+
+MAX_BATCH_ITEMS = 500
+
+_ROUTE_OPTS = {
+    "type": "http",
+    "auth": "none",
+    "csrf": False,
+    "save_session": False,
+    # auth="none" es de solo lectura por defecto; siempre escribimos el log.
+    "readonly": False,
+}
+
+
+class IcgmotorProductApiController(IcgmotorApiMixin, http.Controller):
+    # -------------------------------------------------------------------------
+    # Familias
+    # -------------------------------------------------------------------------
+
+    @http.route(f"{API_PREFIX}/families", methods=["GET"], **_ROUTE_OPTS)
+    def api_families_get(self, **kwargs):
+        return self._api_call(self._handle_families_get)
+
+    @http.route(f"{API_PREFIX}/families", methods=["POST"], **_ROUTE_OPTS)
+    def api_families_post(self, **kwargs):
+        return self._api_call(self._handle_families_post, read_body=True)
+
+    def _handle_families_get(self, token, payload):
+        args = request.httprequest.args
+        domain = []
+        if args.get("codigo"):
+            domain.append(("external_code", "=", args["codigo"]))
+        families = request.env["product.category"].search(
+            domain, order="complete_name, id"
+        )
+        return {
+            "success": True,
+            "code": "FAMILIES_OK",
+            "message": "Familias obtenidas correctamente.",
+            "total": len(families),
+            "familias": [f._icgmotor_api_to_dict() for f in families],
+        }
+
+    def _handle_families_post(self, token, payload):
+        items = self._get_batch(payload, "familias", MAX_BATCH_ITEMS)
+        return self._process_batch(items, request.env["product.category"], "codigo")
+
+    # -------------------------------------------------------------------------
+    # Artículos
+    # -------------------------------------------------------------------------
+
+    @http.route(f"{API_PREFIX}/products", methods=["GET"], **_ROUTE_OPTS)
+    def api_products_get(self, **kwargs):
+        return self._api_call(self._handle_products_get)
+
+    @http.route(f"{API_PREFIX}/products", methods=["POST"], **_ROUTE_OPTS)
+    def api_products_post(self, **kwargs):
+        return self._api_call(self._handle_products_post, read_body=True)
+
+    def _handle_products_get(self, token, payload):
+        args = request.httprequest.args
+        limit, offset = self._get_pagination()
+        domain = []
+        if args.get("referencia"):
+            domain.append(("default_code", "=", args["referencia"]))
+        if args.get("familia"):
+            domain.append(("categ_id.external_code", "=", args["familia"]))
+        if args.get("modificado_desde"):
+            try:
+                since = fields.Datetime.to_datetime(args["modificado_desde"])
+            except ValueError as e:
+                raise ApiError(
+                    "INVALID_PARAMETER",
+                    "'modificado_desde' debe tener formato 'AAAA-MM-DD HH:MM:SS' (UTC).",
+                ) from e
+            domain.append(("write_date", ">=", since))
+        Product = request.env["product.template"]
+        if args.get("incluir_archivados") in ("1", "true"):
+            Product = Product.with_context(active_test=False)
+        total = Product.search_count(domain)
+        products = Product.search(domain, order="default_code, id", limit=limit, offset=offset)
+        return {
+            "success": True,
+            "code": "PRODUCTS_OK",
+            "message": "Artículos obtenidos correctamente.",
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "articulos": [p._icgmotor_api_to_dict() for p in products],
+        }
+
+    def _handle_products_post(self, token, payload):
+        items = self._get_batch(payload, "articulos", MAX_BATCH_ITEMS)
+        return self._process_batch(
+            items, request.env["product.template"], "referencia"
+        )
+
+    # -------------------------------------------------------------------------
+    # Lotes
+    # -------------------------------------------------------------------------
+
+    def _process_batch(self, items, model, key_name):
+        """Procesa cada elemento en su propio savepoint.
+
+        Un elemento con error no impide que se guarden los demás.
+        """
+        results = []
+        counters = {"creado": 0, "actualizado": 0, "sin_cambios": 0, "error": 0}
+        for index, item in enumerate(items):
+            key = item.get(key_name) if isinstance(item, dict) else None
+            result = {"indice": index, key_name: key}
+            try:
+                if not isinstance(item, dict):
+                    raise UserError("Cada elemento debe ser un objeto JSON.")
+                with request.env.cr.savepoint():
+                    record, outcome = model._icgmotor_api_upsert(item)
+                result.update(resultado=outcome, id=record.id)
+            except UserError as e:
+                # Incluye ValidationError y AccessError
+                outcome = "error"
+                result.update(resultado=outcome, mensaje=str(e.args[0]))
+            except Exception as e:
+                outcome = "error"
+                _logger.exception(
+                    "ICG Motor API: error procesando %s %s", model._name, key
+                )
+                result.update(resultado=outcome, mensaje=f"Error inesperado: {e}")
+            counters[outcome] += 1
+            results.append(result)
+        errors = counters["error"]
+        return {
+            "success": not errors,
+            "code": "BATCH_OK" if not errors else "BATCH_WITH_ERRORS",
+            "message": (
+                "Todos los elementos se han procesado correctamente."
+                if not errors
+                else f"{errors} de {len(items)} elementos con error."
+            ),
+            "total": len(items),
+            "creados": counters["creado"],
+            "actualizados": counters["actualizado"],
+            "sin_cambios": counters["sin_cambios"],
+            "errores": errors,
+            "resultados": results,
+        }

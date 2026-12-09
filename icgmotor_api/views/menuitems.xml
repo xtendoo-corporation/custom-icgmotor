@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <!-- Ajustes > Técnico > API ICG Motor -->
+    <menuitem
+        id="menu_icgmotor_api_root"
+        name="API ICG Motor"
+        parent="base.menu_custom"
+        sequence="10"
+        groups="base.group_system"
+    />
+    <menuitem
+        id="menu_icgmotor_api_token"
+        name="Tokens de acceso"
+        parent="menu_icgmotor_api_root"
+        action="action_icgmotor_api_token"
+        sequence="10"
+    />
+    <menuitem
+        id="menu_icgmotor_api_log"
+        name="Registro de peticiones"
+        parent="menu_icgmotor_api_root"
+        action="action_icgmotor_api_log"
+        sequence="20"
+    />
+</odoo>

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="view_icgmotor_api_log_list" model="ir.ui.view">
+        <field name="name">icgmotor.api.log.list</field>
+        <field name="model">icgmotor.api.log</field>
+        <field name="arch" type="xml">
+            <list
+                string="Registro de peticiones API"
+                create="0"
+                edit="0"
+                decoration-danger="not success"
+            >
+                <field name="create_date" string="Fecha" />
+                <field name="token_id" />
+                <field name="method" />
+                <field name="endpoint" />
+                <field name="http_status" />
+                <field name="code" />
+                <field name="duration_ms" optional="show" />
+                <field name="remote_ip" optional="hide" />
+                <field name="success" column_invisible="1" />
+            </list>
+        </field>
+    </record>
+
+    <record id="view_icgmotor_api_log_form" model="ir.ui.view">
+        <field name="name">icgmotor.api.log.form</field>
+        <field name="model">icgmotor.api.log</field>
+        <field name="arch" type="xml">
+            <form string="Petición API" create="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="create_date" string="Fecha" />
+                            <field name="token_id" />
+                            <field name="method" />
+                            <field name="endpoint" />
+                        </group>
+                        <group>
+                            <field name="http_status" />
+                            <field name="code" />
+                            <field name="success" />
+                            <field name="duration_ms" />
+                            <field name="remote_ip" />
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Petición" name="request">
+                            <field name="request_body" widget="code" options="{'mode': 'javascript'}" />
+                        </page>
+                        <page string="Respuesta" name="response">
+                            <field name="response_body" widget="code" options="{'mode': 'javascript'}" />
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_icgmotor_api_log_search" model="ir.ui.view">
+        <field name="name">icgmotor.api.log.search</field>
+        <field name="model">icgmotor.api.log</field>
+        <field name="arch" type="xml">
+            <search string="Buscar peticiones">
+                <field name="endpoint" />
+                <field name="token_id" />
+                <field name="code" />
+                <filter name="filter_error" string="Con error" domain="[('success', '=', False)]" />
+                <separator />
+                <filter name="filter_date" string="Fecha" date="create_date" />
+                <group name="group_by">
+                    <filter name="group_token" string="Token" context="{'group_by': 'token_id'}" />
+                    <filter name="group_endpoint" string="Endpoint" context="{'group_by': 'endpoint'}" />
+                    <filter name="group_code" string="Código" context="{'group_by': 'code'}" />
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_icgmotor_api_log" model="ir.actions.act_window">
+        <field name="name">Registro de peticiones API</field>
+        <field name="res_model">icgmotor.api.log</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

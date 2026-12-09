@@ -1,0 +1,240 @@
+# License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0)
+import json
+
+from odoo.tests import HttpCase, new_test_user, tagged
+
+PREFIX = "/api/icgmotor/v1"
+
+
+@tagged("post_install", "-at_install")
+class TestProductApi(HttpCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.user = new_test_user(
+            cls.env,
+            login="icgmotor_product_api_user",
+            groups="base.group_user,stock.group_stock_manager,"
+            "sales_team.group_sale_manager,product.group_product_manager",
+        )
+        cls.token = cls.env["icgmotor.api.token"].create(
+            {"name": "Test", "user_id": cls.user.id}
+        )
+        Tax = cls.env["account.tax"]
+        common = {
+            "type_tax_use": "sale",
+            "amount_type": "percent",
+            "amount": 17.5,
+            "company_id": cls.user.company_id.id,
+        }
+        cls.tax_goods = Tax.create({**common, "name": "T17.5 B", "tax_scope": "consu"})
+        cls.tax_service = Tax.create(
+            {**common, "name": "T17.5 S", "tax_scope": "service"}
+        )
+
+    def _call(self, method, path, payload=None, params=None):
+        res = self.url_open(
+            PREFIX + path,
+            data=json.dumps(payload) if payload is not None else None,
+            params=params,
+            method=method,
+            headers={
+                "Authorization": f"Bearer {self.token.token}",
+                "Content-Type": "application/json",
+            },
+        )
+        return res.status_code, res.json()
+
+    def _family(self, code):
+        return self.env["product.category"].search([("external_code", "=", code)])
+
+    def _product(self, reference):
+        return (
+            self.env["product.template"]
+            .with_context(active_test=False)
+            .search([("default_code", "=", reference)])
+        )
+
+    # -------------------------------------------------------------------------
+    # Familias
+    # -------------------------------------------------------------------------
+
+    def test_families_upsert(self):
+        status, data = self._call(
+            "POST",
+            "/families",
+            {
+                "familias": [
+                    {"codigo": "TF01", "nombre": "Motor"},
+                    {"codigo": "TF0101", "nombre": "Filtros", "codigo_padre": "TF01"},
+                ]
+            },
+        )
+        self.assertEqual(status, 200, data)
+        self.assertTrue(data["success"], data)
+        self.assertEqual(data["creados"], 2)
+        child = self._family("TF0101")
+        self.assertEqual(child.parent_id, self._family("TF01"))
+        self.assertEqual(child.create_uid, self.user)
+
+        # Reenvío idéntico -> sin cambios; renombrado -> actualizado
+        status, data = self._call(
+            "POST",
+            "/families",
+            {
+                "familias": [
+                    {"codigo": "TF01", "nombre": "Motor"},
+                    {"codigo": "TF0101", "nombre": "Filtros aceite"},
+                    {"codigo": "TF0101", "codigo_padre": None},
+                ]
+            },
+        )
+        self.assertEqual(
+            [r["resultado"] for r in data["resultados"]],
+            ["sin_cambios", "actualizado", "actualizado"],
+        )
+        self.assertEqual(child.name, "Filtros aceite")
+        self.assertFalse(child.parent_id)
+
+        status, data = self._call("GET", "/families", params={"codigo": "TF01"})
+        self.assertEqual(data["total"], 1)
+        self.assertEqual(data["familias"][0]["nombre"], "Motor")
+
+    def test_families_errors_do_not_abort_batch(self):
+        status, data = self._call(
+            "POST",
+            "/families",
+            {
+                "familias": [
+                    {"codigo": "TF02"},  # falta nombre
+                    {"codigo": "TF03", "nombre": "Hija", "codigo_padre": "NOEXISTE"},
+                    {"codigo": "TF04", "nombre": "Válida"},
+                    "no soy un objeto",
+                ]
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertFalse(data["success"])
+        self.assertEqual(data["errores"], 3)
+        self.assertEqual(data["creados"], 1)
+        self.assertTrue(self._family("TF04"))
+        self.assertFalse(self._family("TF02") or self._family("TF03"))
+
+    def test_invalid_payloads(self):
+        status, data = self._call("POST", "/families", {"otra_cosa": []})
+        self.assertEqual((status, data["code"]), (400, "INVALID_PAYLOAD"))
+        res = self.url_open(
+            PREFIX + "/products",
+            data="{no json",
+            headers={"Authorization": f"Bearer {self.token.token}"},
+        )
+        self.assertEqual((res.status_code, res.json()["code"]), (400, "INVALID_JSON"))
+
+    # -------------------------------------------------------------------------
+    # Artículos
+    # -------------------------------------------------------------------------
+
+    def test_products_upsert(self):
+        self._call("POST", "/families", {"familias": [{"codigo": "TF10", "nombre": "Frenos"}]})
+        status, data = self._call(
+            "POST",
+            "/products",
+            {
+                "articulos": [
+                    {
+                        "referencia": "TREF-001",
+                        "nombre": "Pastilla de freno",
+                        "codigo_barras": "8400000000017",
+                        "familia": "TF10",
+                        "tipo": "almacenable",
+                        "precio_venta": 25.5,
+                        "precio_coste": "12,30",
+                        "porcentaje_iva": 17.5,
+                        "disponible_tpv": True,
+                    },
+                    {
+                        "referencia": "TSRV-001",
+                        "nombre": "Mano de obra",
+                        "tipo": "servicio",
+                        "precio_venta": 40,
+                        "porcentaje_iva": 17.5,
+                    },
+                ]
+            },
+        )
+        self.assertTrue(data["success"], data)
+        self.assertEqual(data["creados"], 2)
+        product = self._product("TREF-001")
+        self.assertEqual(product.name, "Pastilla de freno")
+        self.assertEqual(product.barcode, "8400000000017")
+        self.assertEqual(product.categ_id, self._family("TF10"))
+        self.assertTrue(product.is_storable)
+        self.assertAlmostEqual(product.list_price, 25.5)
+        self.assertAlmostEqual(product.standard_price, 12.3)
+        self.assertEqual(product.taxes_id, self.tax_goods)
+        self.assertTrue(product.available_in_pos)
+        self.assertEqual(self._product("TSRV-001").taxes_id, self.tax_service)
+
+        # Actualización parcial: solo cambia el precio; luego archivado
+        status, data = self._call(
+            "POST",
+            "/products",
+            {
+                "articulos": [
+                    {"referencia": "TREF-001", "precio_venta": 27},
+                    {"referencia": "TSRV-001", "activo": False},
+                ]
+            },
+        )
+        self.assertEqual(data["actualizados"], 2, data)
+        self.assertAlmostEqual(product.list_price, 27)
+        self.assertEqual(product.name, "Pastilla de freno")
+        self.assertFalse(self._product("TSRV-001").active)
+
+        status, data = self._call("GET", "/products", params={"referencia": "TREF-001"})
+        self.assertEqual(data["total"], 1)
+        item = data["articulos"][0]
+        self.assertEqual(item["familia"], "TF10")
+        self.assertEqual(item["tipo"], "almacenable")
+        self.assertEqual(item["porcentaje_iva"], 17.5)
+
+        status, data = self._call(
+            "GET", "/products", params={"referencia": "TSRV-001"}
+        )
+        self.assertEqual(data["total"], 0)
+        status, data = self._call(
+            "GET",
+            "/products",
+            params={"referencia": "TSRV-001", "incluir_archivados": "1"},
+        )
+        self.assertEqual(data["total"], 1)
+
+    def test_products_errors(self):
+        status, data = self._call(
+            "POST",
+            "/products",
+            {
+                "articulos": [
+                    {"referencia": "TREF-ERR1"},  # falta nombre
+                    {"referencia": "TREF-ERR2", "nombre": "X", "familia": "NOEXISTE"},
+                    {"referencia": "TREF-ERR3", "nombre": "X", "porcentaje_iva": 99},
+                    {"referencia": "TREF-ERR4", "nombre": "X", "tipo": "raro"},
+                    {"referencia": "TREF-ERR5", "nombre": "X", "precio_venta": "abc"},
+                    {"nombre": "Sin referencia"},
+                ]
+            },
+        )
+        self.assertEqual(data["errores"], 6, data)
+        self.assertFalse(
+            self.env["product.template"].search([("default_code", "like", "TREF-ERR")])
+        )
+
+    def test_user_without_rights(self):
+        self.token.user_id = new_test_user(self.env, login="icgmotor_no_rights")
+        status, data = self._call(
+            "POST",
+            "/products",
+            {"articulos": [{"referencia": "TREF-NR", "nombre": "X"}]},
+        )
+        self.assertEqual(data["errores"], 1)
+        self.assertFalse(self._product("TREF-NR"))
