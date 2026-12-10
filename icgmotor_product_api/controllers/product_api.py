@@ -3,6 +3,8 @@
 
 GET  /api/icgmotor/v1/families   -> lista de familias
 POST /api/icgmotor/v1/families   -> alta/modificación por lotes  {"familias": [...]}
+GET  /api/icgmotor/v1/types      -> lista de tipos de artículo
+POST /api/icgmotor/v1/types      -> alta/modificación por lotes  {"tipos": [...]}
 GET  /api/icgmotor/v1/products   -> lista paginada de artículos
 POST /api/icgmotor/v1/products   -> alta/modificación por lotes  {"articulos": [...]}
 
@@ -69,6 +71,36 @@ class IcgmotorProductApiController(IcgmotorApiMixin, http.Controller):
         return self._process_batch(items, request.env["product.category"], "codigo")
 
     # -------------------------------------------------------------------------
+    # Tipos de artículo
+    # -------------------------------------------------------------------------
+
+    @http.route(f"{API_PREFIX}/types", methods=["GET"], **_ROUTE_OPTS)
+    def api_types_get(self, **kwargs):
+        return self._api_call(self._handle_types_get)
+
+    @http.route(f"{API_PREFIX}/types", methods=["POST"], **_ROUTE_OPTS)
+    def api_types_post(self, **kwargs):
+        return self._api_call(self._handle_types_post, read_body=True)
+
+    def _handle_types_get(self, token, payload):
+        args = request.httprequest.args
+        domain = [("external_code", "!=", False)]
+        if args.get("codigo"):
+            domain = [("external_code", "=", args["codigo"])]
+        types = request.env["product.tag"].search(domain, order="name, id")
+        return {
+            "success": True,
+            "code": "TYPES_OK",
+            "message": "Tipos de artículo obtenidos correctamente.",
+            "total": len(types),
+            "tipos": [t._icgmotor_api_to_dict() for t in types],
+        }
+
+    def _handle_types_post(self, token, payload):
+        items = self._get_batch(payload, "tipos", MAX_BATCH_ITEMS)
+        return self._process_batch(items, request.env["product.tag"], "codigo")
+
+    # -------------------------------------------------------------------------
     # Artículos
     # -------------------------------------------------------------------------
 
@@ -128,7 +160,13 @@ class IcgmotorProductApiController(IcgmotorApiMixin, http.Controller):
         Un elemento con error no impide que se guarden los demás.
         """
         results = []
-        counters = {"creado": 0, "actualizado": 0, "sin_cambios": 0, "error": 0}
+        counters = {
+            "creado": 0,
+            "actualizado": 0,
+            "sin_cambios": 0,
+            "error": 0,
+            "avisos": 0,
+        }
         for index, item in enumerate(items):
             key = item.get(key_name) if isinstance(item, dict) else None
             result = {"indice": index, key_name: key}
@@ -136,8 +174,12 @@ class IcgmotorProductApiController(IcgmotorApiMixin, http.Controller):
                 if not isinstance(item, dict):
                     raise UserError("Cada elemento debe ser un objeto JSON.")
                 with request.env.cr.savepoint():
-                    record, outcome = model._icgmotor_api_upsert(item)
+                    record, outcome, *extra = model._icgmotor_api_upsert(item)
                 result.update(resultado=outcome, id=record.id)
+                warnings = extra[0] if extra else []
+                if warnings:
+                    result["avisos"] = warnings
+                    counters["avisos"] += 1
             except UserError as e:
                 # Incluye ValidationError y AccessError
                 outcome = "error"
@@ -164,5 +206,6 @@ class IcgmotorProductApiController(IcgmotorApiMixin, http.Controller):
             "actualizados": counters["actualizado"],
             "sin_cambios": counters["sin_cambios"],
             "errores": errors,
+            "con_avisos": counters["avisos"],
             "resultados": results,
         }

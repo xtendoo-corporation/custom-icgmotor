@@ -238,3 +238,125 @@ class TestProductApi(HttpCase):
         )
         self.assertEqual(data["errores"], 1)
         self.assertFalse(self._product("TREF-NR"))
+
+    # -------------------------------------------------------------------------
+    # Campos GESTOOL (tipos, proveedor, medidas, lotes, descripción interna)
+    # -------------------------------------------------------------------------
+
+    def test_types_upsert(self):
+        manual = self.env["product.tag"].create({"name": "TTipo Manual"})
+        status, data = self._call(
+            "POST",
+            "/types",
+            {
+                "tipos": [
+                    {"codigo": "TT1", "nombre": "TTipo Uno"},
+                    {"codigo": "TT2", "nombre": "TTipo Manual"},  # adopta la existente
+                    {"codigo": "TT3"},  # falta nombre
+                ]
+            },
+        )
+        self.assertEqual(
+            [r["resultado"] for r in data["resultados"]],
+            ["creado", "actualizado", "error"],
+            data,
+        )
+        self.assertEqual(manual.external_code, "TT2")
+        status, data = self._call("GET", "/types", params={"codigo": "TT1"})
+        self.assertEqual(data["tipos"][0]["nombre"], "TTipo Uno")
+
+    def test_products_gestool_fields(self):
+        vendor = self.env["res.partner"].create(
+            {"name": "Proveedor test", "ref": "P9990001"}
+        )
+        other_vendor = self.env["res.partner"].create({"name": "Otro proveedor"})
+        self._call(
+            "POST",
+            "/types",
+            {"tipos": [{"codigo": "TT10", "nombre": "TTipo Diez"}, {"codigo": "TT11", "nombre": "TTipo Once"}]},
+        )
+        manual_tag = self.env["product.tag"].create({"name": "TEtiqueta manual"})
+        item = {
+            "referencia": "TGES-001",
+            "nombre": "Artículo GESTOOL",
+            "tipo": "almacenable",
+            "precio_coste": 10.5,
+            "proveedor": "9990001",  # se encuentra como P9990001
+            "tipo_articulo": "TT10",
+            "descripcion_interna": "Línea 1\nLínea 2",
+            "peso": 1.25,
+            "volumen": 0.002,
+            "largo": 20,
+            "alto": 10,
+            "ancho": 10,
+            "control_lotes": True,
+        }
+        status, data = self._call("POST", "/products", {"articulos": [item]})
+        self.assertTrue(data["success"], data)
+        product = self._product("TGES-001")
+        self.assertEqual(product.seller_ids.partner_id, vendor)
+        self.assertAlmostEqual(product.seller_ids.price, 10.5)
+        self.assertEqual(product.product_tag_ids.mapped("external_code"), ["TT10"])
+        self.assertIn("Línea 2", product.description)
+        self.assertAlmostEqual(product.weight, 1.25)
+        self.assertAlmostEqual(product.product_length, 20)
+        self.assertEqual(product.dimensional_uom_id, self.env.ref("uom.product_uom_cm"))
+        self.assertAlmostEqual(product.volume, 0.002)
+        self.assertEqual(product.tracking, "lot")
+
+        # Reenvío idéntico -> sin cambios
+        status, data = self._call("POST", "/products", {"articulos": [item]})
+        self.assertEqual(data["resultados"][0]["resultado"], "sin_cambios", data)
+
+        # Otro proveedor previo + etiqueta manual: se conservan; cambia el tipo
+        self.env["product.supplierinfo"].create(
+            {"partner_id": other_vendor.id, "product_tmpl_id": product.id, "sequence": 1}
+        )
+        product.product_tag_ids = [(4, manual_tag.id)]
+        status, data = self._call(
+            "POST",
+            "/products",
+            {"articulos": [{"referencia": "TGES-001", "proveedor": "P9990001", "precio_coste": 11, "tipo_articulo": "TT11"}]},
+        )
+        self.assertEqual(data["resultados"][0]["resultado"], "actualizado", data)
+        self.assertEqual(product.seller_ids[0].partner_id, vendor)
+        self.assertEqual(len(product.seller_ids), 2)
+        self.assertAlmostEqual(product.seller_ids[0].price, 11)
+        self.assertEqual(
+            set(product.product_tag_ids.ids),
+            {manual_tag.id, self.env["product.tag"]._icgmotor_find_by_code("TT11").id},
+        )
+
+        status, data = self._call("GET", "/products", params={"referencia": "TGES-001"})
+        art = data["articulos"][0]
+        self.assertEqual(art["proveedor"], "P9990001")
+        self.assertEqual(art["tipo_articulo"], "TT11")
+        self.assertEqual(art["unidad_dimensiones"], "cm")
+        self.assertTrue(art["control_lotes"])
+
+    def test_products_gestool_errors(self):
+        status, data = self._call(
+            "POST",
+            "/products",
+            {
+                "articulos": [
+                    {"referencia": "TGE-2", "nombre": "X", "tipo_articulo": "NOEXISTE"},
+                    {"referencia": "TGE-3", "nombre": "X", "tipo": "servicio", "control_lotes": True},
+                    {"referencia": "TGE-4", "nombre": "X", "largo": 1, "unidad_dimensiones": "pulgadas"},
+                ]
+            },
+        )
+        self.assertEqual(data["errores"], 3, data)
+
+    def test_products_unknown_vendor_is_warning(self):
+        status, data = self._call(
+            "POST",
+            "/products",
+            {"articulos": [{"referencia": "TGE-V1", "nombre": "X", "proveedor": "NOEXISTE"}]},
+        )
+        self.assertTrue(data["success"], data)
+        self.assertEqual(data["con_avisos"], 1)
+        result = data["resultados"][0]
+        self.assertEqual(result["resultado"], "creado")
+        self.assertIn("sin proveedor", result["avisos"][0])
+        self.assertFalse(self._product("TGE-V1").seller_ids)

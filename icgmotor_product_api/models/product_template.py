@@ -1,7 +1,7 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0)
 from odoo import api, fields, models
 from odoo.exceptions import UserError
-from odoo.tools import float_compare
+from odoo.tools import float_compare, html2plaintext, is_html_empty, plaintext2html
 
 from odoo.addons.icgmotor_api.tools import (
     compute_changes,
@@ -24,6 +24,26 @@ BOOL_FIELDS = {
     "disponible_compra": "purchase_ok",
     "disponible_tpv": "available_in_pos",
 }
+
+# clave JSON -> campo numérico de product.template
+FLOAT_FIELDS = {
+    "precio_venta": "list_price",
+    "precio_coste": "standard_price",
+    "peso": "weight",  # kg
+    "volumen": "volume",  # m³
+    "largo": "product_length",
+    "alto": "product_height",
+    "ancho": "product_width",
+}
+DIMENSION_KEYS = ("largo", "alto", "ancho")
+
+# unidad_dimensiones (API) -> xmlid de uom.uom
+DIMENSION_UOMS = {
+    "mm": "uom.product_uom_millimeter",
+    "cm": "uom.product_uom_cm",
+    "m": "uom.product_uom_meter",
+}
+DEFAULT_DIMENSION_UOM = "cm"
 
 
 class ProductTemplate(models.Model):
@@ -65,13 +85,36 @@ class ProductTemplate(models.Model):
             if not family:
                 raise UserError(f"No existe la familia con código '{family_code}'.")
             vals["categ_id"] = family.id
-        if "precio_venta" in item:
-            vals["list_price"] = get_float(item, "precio_venta")
-        if "precio_coste" in item:
-            vals["standard_price"] = get_float(item, "precio_coste")
+        for key, fname in FLOAT_FIELDS.items():
+            if key in item:
+                vals[fname] = get_float(item, key)
+        # Las medidas siempre se interpretan en 'unidad_dimensiones' (cm si no
+        # se indica), también al actualizar artículos que estaban en metros.
+        if "unidad_dimensiones" in item or any(k in item for k in DIMENSION_KEYS):
+            unit = item.get("unidad_dimensiones") or DEFAULT_DIMENSION_UOM
+            if unit not in DIMENSION_UOMS:
+                raise UserError(
+                    "El campo 'unidad_dimensiones' debe ser uno de: "
+                    + ", ".join(DIMENSION_UOMS)
+                    + "."
+                )
+            vals["dimensional_uom_id"] = self.env.ref(DIMENSION_UOMS[unit]).id
         if "descripcion_venta" in item:
             vals["description_sale"] = get_str(
                 item, "descripcion_venta", allow_empty=True
+            )
+        if "descripcion_interna" in item:
+            text = get_str(item, "descripcion_interna", allow_empty=True)
+            current = (
+                html2plaintext(product.description or "").strip()
+                if product and not is_html_empty(product.description)
+                else ""
+            )
+            if not product or (text or "") != current:
+                vals["description"] = plaintext2html(text) if text else False
+        if "tipo_articulo" in item:
+            vals["product_tag_ids"] = self._icgmotor_get_tag_ids(
+                get_str(item, "tipo_articulo", allow_empty=True), product
             )
         if "tipo" in item:
             product_type = item.get("tipo")
@@ -91,14 +134,116 @@ class ProductTemplate(models.Model):
                 item.get("porcentaje_iva"), scope, product
             )
 
+        if "control_lotes" in item:
+            lots = get_bool(item, "control_lotes")
+            storable = vals.get("is_storable", product.is_storable)
+            if lots and not storable:
+                raise UserError(
+                    "'control_lotes' solo se puede activar en artículos de "
+                    "tipo 'almacenable'."
+                )
+            vals["tracking"] = "lot" if lots else "none"
+
+        warnings = []
+        vendor = self.env["res.partner"]
+        if item.get("proveedor") not in (None, ""):
+            vendor, warning = self._icgmotor_find_vendor(get_str(item, "proveedor"))
+            if warning:
+                warnings.append(warning)
+
         changes = compute_changes(product, vals)
         if not product:
             changes["default_code"] = reference
-            return self.create(changes), "creado"
-        if not changes:
-            return product, "sin_cambios"
-        product.write(changes)
-        return product, "actualizado"
+            product, outcome = self.create(changes), "creado"
+        elif changes:
+            product.write(changes)
+            outcome = "actualizado"
+        else:
+            outcome = "sin_cambios"
+        # product_dimension recalcula el volumen a partir de las medidas (que
+        # se guardan en la variante después): prevalece el volumen recibido.
+        if "volume" in vals and float_compare(
+            product.volume, vals["volume"], precision_digits=6
+        ):
+            product.volume = vals["volume"]
+        if vendor:
+            price = vals.get("standard_price")
+            if product._icgmotor_set_main_vendor(vendor, price) and outcome == "sin_cambios":
+                outcome = "actualizado"
+        return product, outcome, warnings
+
+    @api.model
+    def _icgmotor_get_tag_ids(self, type_code, product):
+        """Etiquetas tras asignar el tipo de artículo ``type_code``.
+
+        Sustituye las etiquetas gestionadas por la API (con código externo)
+        y conserva las que se hayan puesto a mano en Odoo. Código vacío =
+        quitar el tipo.
+        """
+        manual_tags = product.product_tag_ids.filtered(lambda t: not t.external_code)
+        if not type_code:
+            return manual_tags.ids
+        tag = self.env["product.tag"]._icgmotor_find_by_code(type_code)
+        if not tag:
+            raise UserError(f"No existe el tipo de artículo con código '{type_code}'.")
+        return (manual_tags | tag).ids
+
+    @api.model
+    def _icgmotor_find_vendor(self, code):
+        """Proveedor por referencia de contacto (exacta o con prefijo 'P').
+
+        Si no se encuentra (o es ambiguo) no es un error: el artículo se
+        guarda sin tocar sus proveedores y se devuelve un aviso.
+
+        :returns: ``(partner, aviso)``; ``partner`` vacío si hay aviso.
+        """
+        Partner = self.env["res.partner"].with_context(active_test=False)
+        for ref in (code, f"P{code}"):
+            partners = Partner.search([("ref", "=", ref)], limit=2)
+            if len(partners) > 1:
+                return Partner.browse(), (
+                    f"Hay varios contactos con la referencia '{ref}': "
+                    "no se ha asignado proveedor."
+                )
+            if partners:
+                return partners, None
+        return Partner.browse(), (
+            f"No existe ningún contacto con referencia '{code}' (ni 'P{code}'): "
+            "artículo guardado sin proveedor."
+        )
+
+    def _icgmotor_set_main_vendor(self, partner, price=None):
+        """Deja ``partner`` como primer proveedor del artículo.
+
+        Si ya era proveedor se actualiza su precio (si se indica); si no, se
+        añade. Los demás proveedores se conservan detrás.
+
+        :returns: ``True`` si ha cambiado algo.
+        """
+        self.ensure_one()
+        sellers = self.seller_ids.filtered(lambda s: not s.product_id)
+        main = sellers.filtered(lambda s: s.partner_id == partner)[:1]
+        others = sellers - main
+        changed = False
+        if not main:
+            main = self.env["product.supplierinfo"].create(
+                {
+                    "partner_id": partner.id,
+                    "product_tmpl_id": self.id,
+                    "price": price or 0.0,
+                    "company_id": self.env.company.id,
+                }
+            )
+            changed = True
+        elif price is not None and float_compare(main.price, price, precision_digits=6):
+            main.price = price
+            changed = True
+        if others:
+            first_other = min(others.mapped("sequence"))
+            if main.sequence >= first_other:
+                main.sequence = first_other - 1
+                changed = True
+        return changed
 
     @api.model
     def _icgmotor_get_sale_tax_ids(self, percent, scope, product):
@@ -165,11 +310,31 @@ class ProductTemplate(models.Model):
             "familia": self.categ_id.external_code or None,
             "familia_nombre": self.categ_id.complete_name or None,
             "tipo": product_type,
-            "precio_venta": self.list_price,
-            "precio_coste": self.standard_price,
+            "tipo_articulo": ",".join(
+                self.product_tag_ids.filtered("external_code").mapped("external_code")
+            )
+            or None,
+            "proveedor": (self.seller_ids[:1].partner_id.ref or None)
+            if self.seller_ids
+            else None,
+            **{key: self[fname] for key, fname in FLOAT_FIELDS.items()},
+            "unidad_dimensiones": next(
+                (
+                    unit
+                    for unit, xmlid in DIMENSION_UOMS.items()
+                    if self.env.ref(xmlid) == self.dimensional_uom_id
+                ),
+                self.dimensional_uom_id.name or None,
+            ),
+            "control_lotes": self.tracking == "lot",
             "porcentaje_iva": sale_taxes[:1].amount if sale_taxes else None,
             "impuestos_venta": sale_taxes.mapped("name"),
             "descripcion_venta": self.description_sale or None,
+            "descripcion_interna": (
+                html2plaintext(self.description).strip()
+                if not is_html_empty(self.description)
+                else None
+            ),
             **{key: self[fname] for key, fname in BOOL_FIELDS.items()},
             "fecha_modificacion": fields.Datetime.to_string(self.write_date),
         }

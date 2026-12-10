@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="product_tag_form_view" model="ir.ui.view">
+        <field name="name">product.tag.form - icgmotor_product_api</field>
+        <field name="model">product.tag</field>
+        <field name="inherit_id" ref="product.product_tag_form_view" />
+        <field name="arch" type="xml">
+            <field name="visible_to_customers" position="before">
+                <field name="external_code" />
+            </field>
+        </field>
+    </record>
+
+    <record id="product_tag_tree_view" model="ir.ui.view">
+        <field name="name">product.tag.list - icgmotor_product_api</field>
+        <field name="model">product.tag</field>
+        <field name="inherit_id" ref="product.product_tag_tree_view" />
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="external_code" optional="show" />
+            </field>
+        </field>
+    </record>
+</odoo>

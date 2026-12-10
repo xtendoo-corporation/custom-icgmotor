@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <!--
+        Con 2 decimales, el volumen en m³ de una pieza pequeña (p.ej.
+        20x10x10 cm = 0,002 m³) se redondea a 0, y el peso en kg pierde los
+        gramos. Se amplía la precisión para los datos que llegan de GESTOOL.
+    -->
+    <function
+        model="decimal.precision"
+        name="write"
+        eval="[[ref('product.decimal_volume')], {'digits': 6}]"
+    />
+    <function
+        model="decimal.precision"
+        name="write"
+        eval="[[ref('product.decimal_stock_weight')], {'digits': 3}]"
+    />
+</odoo>

@@ -1,4 +1,4 @@
-# API ICG Motor – Artículos y Familias
+# API ICG Motor – Artículos, Familias y Tipos de artículo
 
 API JSON para que un programa externo consulte, cree y modifique **familias**
 (categorías de producto) y **artículos** en Odoo.
@@ -47,7 +47,7 @@ curl -H "Authorization: Bearer $TOKEN" https://<dominio>/api/icgmotor/v1/connect
  "base_de_datos": "andel"}
 ```
 
-## Alta y modificación por lotes (familias y artículos)
+## Alta y modificación por lotes (familias, tipos y artículos)
 
 Los `POST` funcionan como **alta o modificación** (*upsert*) según la clave de
 cada elemento:
@@ -56,6 +56,10 @@ cada elemento:
 - Si existe → se **actualizan solo los campos enviados** (los que no se
   envían no se tocan).
 - Si se envía igual que está → `sin_cambios`.
+
+Un elemento puede guardarse correctamente pero traer `avisos` (lista de
+textos), p.ej. si el proveedor no existe en Odoo. Los avisos no cuentan como
+error.
 
 Cada elemento se procesa de forma independiente: un error en uno **no** impide
 guardar los demás. Máximo **500 elementos** por petición.
@@ -68,8 +72,10 @@ Respuesta de un lote:
   "code": "BATCH_WITH_ERRORS",
   "message": "1 de 3 elementos con error.",
   "total": 3, "creados": 1, "actualizados": 1, "sin_cambios": 0, "errores": 1,
+  "con_avisos": 1,
   "resultados": [
-    {"indice": 0, "referencia": "282119", "resultado": "actualizado", "id": 10},
+    {"indice": 0, "referencia": "282119", "resultado": "actualizado", "id": 10,
+     "avisos": ["No existe ningún contacto con referencia '0000999' (ni 'P0000999'): artículo guardado sin proveedor."]},
     {"indice": 1, "referencia": "NUEVO-1", "resultado": "creado", "id": 25},
     {"indice": 2, "referencia": "NUEVO-2", "resultado": "error",
      "mensaje": "No existe la familia con código 'XX'."}
@@ -108,25 +114,59 @@ En Odoo el código se ve y se puede editar en la ficha de la categoría de
 producto (campo *Código externo*), lo que permite enlazar familias que ya
 existían en Odoo antes de la integración.
 
+### Tipos de artículo
+
+Clasificación independiente de la familia (en GESTOOL, `CCODTIP`). En Odoo se
+guardan como *etiquetas de producto* con un código externo; las etiquetas
+puestas a mano en Odoo no se tocan.
+
+`POST /types`
+
+| Campo    | Tipo  | Notas                                   |
+|----------|-------|-----------------------------------------|
+| `codigo` | texto | **Clave.** Código del tipo en el programa externo. |
+| `nombre` | texto | Obligatorio al crear. Debe ser único.   |
+
+```json
+{"tipos": [{"codigo": "R", "nombre": "Recambio"}, {"codigo": "A", "nombre": "Accesorio"}]}
+```
+
+Si en Odoo ya existe una etiqueta sin código con el mismo nombre, se le asigna
+el código en lugar de crear otra.
+
+`GET /types` → lista de tipos (con código). Filtro opcional `?codigo=R`.
+
 ### Artículos
 
 `POST /products`
 
-| Campo               | Tipo          | Notas                                                    |
-|---------------------|---------------|----------------------------------------------------------|
-| `referencia`        | texto         | **Clave.** Referencia interna del artículo en Odoo.      |
-| `nombre`            | texto         | Obligatorio al crear.                                    |
-| `codigo_barras`     | texto / null  | EAN. Debe ser único en Odoo. `null` lo borra.            |
-| `familia`           | texto         | `codigo` de una familia existente.                       |
-| `tipo`              | texto         | `almacenable` (controla stock), `consumible` o `servicio`. Si no se envía al crear: `consumible`. |
-| `precio_venta`      | número        | Precio de venta sin IVA.                                 |
-| `precio_coste`      | número        | Coste.                                                   |
-| `porcentaje_iva`    | número / null | 21, 10, 4, 0… Se asigna el impuesto de venta de ese % (de *bienes* o *servicios* según el tipo de artículo). `null` deja el artículo sin IVA de venta. Si no se envía al crear, se aplica el IVA por defecto de la compañía. |
-| `descripcion_venta` | texto / null  | Descripción para documentos de venta.                    |
-| `activo`            | true/false    | `false` archiva el artículo (equivalente a darlo de baja). `true` lo reactiva. |
-| `disponible_venta`  | true/false    | Puede venderse.                                          |
-| `disponible_compra` | true/false    | Puede comprarse.                                         |
-| `disponible_tpv`    | true/false    | Aparece en el TPV.                                       |
+| Campo                 | Tipo          | GESTOOL    | Notas |
+|-----------------------|---------------|------------|-------|
+| `referencia`          | texto         | `Codigo`   | **Clave.** Referencia interna del artículo en Odoo. |
+| `nombre`              | texto         | `Nombre`   | Obligatorio al crear. |
+| `codigo_barras`       | texto / null  | `CODEBAR`  | EAN. Debe ser único en Odoo. `null` lo borra. |
+| `familia`             | texto         | `FAMILIA`  | `codigo` de una familia existente. |
+| `tipo_articulo`       | texto / null  | `CCODTIP`  | `codigo` de un tipo de artículo existente (`/types`). `null` o `""` lo quita. |
+| `tipo`                | texto         | –          | `almacenable` (controla stock), `consumible` o `servicio`. Si no se envía al crear: `consumible`. |
+| `precio_venta`        | número        | `pVenta1`  | Precio de venta sin IVA. |
+| `precio_coste`        | número        | `pCosto`   | Coste. Si se envía `proveedor`, es también su precio de compra. |
+| `porcentaje_iva`      | número / null | `TIPOIVA`  | 21, 10, 4, 0… Se asigna el impuesto de venta de ese % (de *bienes* o *servicios* según el tipo de artículo). `null` deja el artículo sin IVA de venta. Si no se envía al crear, se aplica el IVA por defecto de la compañía. |
+| `proveedor`           | texto         | `CPRVHAB`  | Referencia del contacto proveedor en Odoo. Se busca tal cual y, si no existe, con prefijo `P` (`0000050` → `P0000050`). Queda como primer proveedor del artículo; los demás proveedores se conservan. Vacío o `null` = no se toca. **Si no existe, el artículo se guarda igualmente sin proveedor** y el resultado trae un aviso. |
+| `descripcion_venta`   | texto / null  | `DESCRIP`  | Descripción para documentos de venta. |
+| `descripcion_interna` | texto / null  | `MDESTEC`  | Notas internas de la ficha (no salen en documentos). |
+| `peso`                | número        | `NPESOKG`  | Kg (3 decimales). |
+| `volumen`             | número        | `NVOLUMEN` | m³ (6 decimales). |
+| `largo` / `alto` / `ancho` | número   | `NLNGART` / `NALTART` / `NANCART` | En la unidad de `unidad_dimensiones`. |
+| `unidad_dimensiones`  | texto         | –          | `mm`, `cm` o `m`. Por defecto `cm` siempre que se envíe alguna medida. |
+| `control_lotes`       | true/false    | `LLOTE`    | Seguimiento por lotes. Solo en artículos `almacenable`. |
+| `activo`              | true/false    | `! lObs`   | `false` archiva el artículo (equivalente a darlo de baja). `true` lo reactiva. |
+| `disponible_venta`    | true/false    | –          | Puede venderse. |
+| `disponible_compra`   | true/false    | –          | Puede comprarse. |
+| `disponible_tpv`      | true/false    | –          | Aparece en el TPV. |
+
+No se envían (por ahora): `cDesTik`, `pVenta2`…`pVenta6`, `cImagen`, datos de
+caja y palet, campos SEO. `LASTCHG`, `dFecChg` y `cTimChg` sirven en GESTOOL
+para enviar solo los artículos modificados desde la última sincronización.
 
 Los números pueden enviarse como número JSON (`12.5`) o texto (`"12,5"`).
 
@@ -142,6 +182,16 @@ Los números pueden enviarse como número JSON (`12.5`) o texto (`"12,5"`).
       "precio_venta": 41.09,
       "precio_coste": 18.68,
       "porcentaje_iva": 21,
+      "tipo_articulo": "R",
+      "proveedor": "0000050",
+      "descripcion_venta": "Regulador de alternador 12V",
+      "descripcion_interna": "Compatible con alternadores Bosch serie K1",
+      "peso": 0.350,
+      "volumen": 0.0012,
+      "largo": 12, "alto": 10, "ancho": 10,
+      "unidad_dimensiones": "cm",
+      "control_lotes": false,
+      "activo": true,
       "disponible_tpv": true
     },
     {"referencia": "282121", "precio_venta": 3.60},
@@ -166,8 +216,10 @@ Los números pueden enviarse como número JSON (`12.5`) o texto (`"12,5"`).
    "id": 10, "referencia": "282119", "nombre": "09250 REGULADOR EFEL",
    "codigo_barras": null, "familia": "0101", "familia_nombre": "Motor / Filtros",
    "tipo": "almacenable", "precio_venta": 41.09, "precio_coste": 18.68,
-   "porcentaje_iva": 21.0, "impuestos_venta": ["21% B"], "descripcion_venta": null,
-   "activo": true, "disponible_venta": true, "disponible_compra": true,
+   "porcentaje_iva": 21.0, "impuestos_venta": ["21% B"], "tipo_articulo": "R",
+   "proveedor": "P0000050", "peso": 0.35, "volumen": 0.0012, "largo": 12.0,
+   "alto": 10.0, "ancho": 10.0, "unidad_dimensiones": "cm", "control_lotes": false,
+   "descripcion_venta": null, "descripcion_interna": null, "activo": true, "disponible_venta": true, "disponible_compra": true,
    "disponible_tpv": true, "fecha_modificacion": "2026-12-04 13:19:05"}]}
 ```
 
