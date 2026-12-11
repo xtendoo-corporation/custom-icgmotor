@@ -250,6 +250,22 @@ class PosOrder(models.Model):
         }
 
     @api.model
+    def _icgmotor_payment_kind_names(self):
+        """Valores genéricos de ``forma_pago`` aceptados (ampliable por herencia)."""
+        return list(PAYMENT_KINDS)
+
+    @api.model
+    def _icgmotor_find_payment_method(self, methods, kind):
+        """Método de pago del TPV (``methods``) que corresponde a ``forma_pago``.
+
+        Punto de extensión: los módulos que añaden métodos de pago especiales
+        lo heredan para que no se confundan con los genéricos.
+        """
+        if kind.lower() in PAYMENT_KINDS:
+            return methods.filtered(lambda m: m.type == PAYMENT_KINDS[kind.lower()])[:1]
+        return methods.filtered(lambda m: m.name.lower() == kind.lower())[:1]
+
+    @api.model
     def _icgmotor_parse_payments(self, item, config, customer):
         payments = item.get("pagos")
         if not isinstance(payments, list) or not payments:
@@ -266,12 +282,9 @@ class PosOrder(models.Model):
                 raise UserError(f"Pago {index}: {e.args[0]}") from e
             if float_is_zero(amount, precision_rounding=config.currency_id.rounding):
                 raise UserError(f"Pago {index}: el importe no puede ser 0.")
-            if kind.lower() in PAYMENT_KINDS:
-                method = methods.filtered(lambda m: m.type == PAYMENT_KINDS[kind.lower()])[:1]
-            else:
-                method = methods.filtered(lambda m: m.name.lower() == kind.lower())[:1]
+            method = self._icgmotor_find_payment_method(methods, kind)
             if not method:
-                names = ", ".join(list(PAYMENT_KINDS) + methods.mapped("name"))
+                names = ", ".join(self._icgmotor_payment_kind_names() + methods.mapped("name"))
                 raise UserError(
                     f"Pago {index}: forma de pago '{kind}' no disponible en el TPV "
                     f"(valores válidos: {names})."

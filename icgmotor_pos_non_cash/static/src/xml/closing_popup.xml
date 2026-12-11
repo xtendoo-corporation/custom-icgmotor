@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="icgmotor_pos_non_cash.ClosingPopup"
+       t-inherit="pos_conventional_session_management.ClosingPopup"
+       t-inherit-mode="extension">
+        <!-- Los «No efectivo» salen del listado con diferencia... -->
+        <xpath expr="(//div[@t-foreach='state.paymentMethods'])[1]" position="attributes">
+            <attribute name="t-foreach">regularPaymentMethods</attribute>
+        </xpath>
+        <!-- ...y se muestran aparte, solo informativos -->
+        <xpath expr="(//div[@t-foreach='regularPaymentMethods'])[1]" position="after">
+            <div t-if="nonCashPaymentMethods.length" class="w-100 mb-3 p-2 border rounded o_icgmotor_non_cash">
+                <div class="fw-bold mb-1">Cobros no efectivo <span class="text-muted fw-normal">(sin recuento)</span></div>
+                <div t-foreach="nonCashPaymentMethods" t-as="pm" t-key="pm.id"
+                     class="d-flex align-items-center justify-content-between">
+                    <span><t t-esc="pm.name"/> <span class="text-muted small">(<t t-esc="pm.number"/> operaciones)</span></span>
+                    <span t-esc="formatCurrency(pm.amount)"/>
+                </div>
+            </div>
+        </xpath>
+    </t>
+</templates>

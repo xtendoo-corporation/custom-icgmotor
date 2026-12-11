@@ -92,7 +92,7 @@ se pagan 80 con tarjeta y 40 en efectivo, y Odoo registra 7,60 de cambio.
 
 | Campo | Tipo | Notas |
 |---|---|---|
-| `forma_pago` | texto | `efectivo`, `tarjeta`, `cuenta_cliente` (requiere `cliente`) o el nombre exacto de un método de pago del TPV. |
+| `forma_pago` | texto | `efectivo`, `tarjeta`, `no_efectivo` (transferencia, cheque, Bizum… si está instalado `icgmotor_pos_non_cash`), `cuenta_cliente` (requiere `cliente`) o el nombre exacto de un método de pago del TPV. |
 | `importe` | número | Negativo en devoluciones. |
 
 - La suma de los pagos debe coincidir con el total del ticket.
