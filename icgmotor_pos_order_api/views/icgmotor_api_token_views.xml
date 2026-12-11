@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="view_icgmotor_api_token_form" model="ir.ui.view">
+        <field name="name">icgmotor.api.token.form - icgmotor_pos_order_api</field>
+        <field name="model">icgmotor.api.token</field>
+        <field name="inherit_id" ref="icgmotor_api.view_icgmotor_api_token_form" />
+        <field name="arch" type="xml">
+            <field name="user_id" position="after">
+                <field name="pos_config_id" options="{'no_create': True}" />
+            </field>
+        </field>
+    </record>
+</odoo>

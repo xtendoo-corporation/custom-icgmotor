@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="pos_config_view_form" model="ir.ui.view">
+        <field name="name">pos.config.form - icgmotor_pos_order_api</field>
+        <field name="model">pos.config</field>
+        <field name="inherit_id" ref="point_of_sale.pos_config_view_form" />
+        <field name="arch" type="xml">
+            <div id="title" position="after">
+                <group name="icgmotor_api" string="API ICG Motor">
+                    <field
+                        name="icgmotor_journal_id"
+                        options="{'no_create': True}"
+                    />
+                </group>
+            </div>
+        </field>
+    </record>
+</odoo>

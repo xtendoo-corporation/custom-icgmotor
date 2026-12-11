@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="view_pos_pos_form" model="ir.ui.view">
+        <field name="name">pos.order.form - icgmotor_pos_order_api</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_pos_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='other_information']/field[@name='pos_reference']" position="before">
+                <field name="icgmotor_external_ref" invisible="not icgmotor_external_ref" />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_pos_order_tree" model="ir.ui.view">
+        <field name="name">pos.order.list - icgmotor_pos_order_api</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_order_tree" />
+        <field name="arch" type="xml">
+            <field name="pos_reference" position="after">
+                <field name="icgmotor_external_ref" optional="show" />
+            </field>
+        </field>
+    </record>
+
+    <record id="view_pos_order_filter" model="ir.ui.view">
+        <field name="name">pos.order.search - icgmotor_pos_order_api</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_order_filter" />
+        <field name="arch" type="xml">
+            <field name="pos_reference" position="after">
+                <field name="icgmotor_external_ref" />
+                <filter
+                    name="filter_icgmotor_api"
+                    string="Recibidos por API"
+                    domain="[('icgmotor_external_ref', '!=', False)]"
+                />
+            </field>
+        </field>
+    </record>
+</odoo>

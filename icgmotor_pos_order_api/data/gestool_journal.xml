@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <!-- Diario de ventas «GESTOOL» para las facturas de los tickets de la API -->
+    <function model="pos.config" name="_icgmotor_setup_gestool_journal" />
+</odoo>
