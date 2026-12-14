@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Los tickets de pos_conventional_receipt_custom están maquetados para
+        80 mm (@page y anchos fijos). Se sustituye su <style> por una hoja A4
+        sin tocar el módulo original.
+    -->
+    <template id="a4_style" name="ICG Motor: estilo A4 para tickets">
+        <style>
+            @page { size: A4 portrait; margin: 15mm; }
+            body { margin: 0 !important; padding: 0 !important; background-color: #fff !important; }
+            .page {
+                font-family: Arial, Helvetica, sans-serif;
+                font-size: 14px;
+                line-height: 1.5;
+                color: #000;
+                width: 100%;
+                max-width: 180mm;
+                margin: 0 auto;
+                /* Margen propio: Chrome recuerda «Márgenes: Ninguno» y ignora los márgenes de página. */
+                padding: 12mm 0;
+                background-color: #fff;
+                box-sizing: border-box;
+            }
+            .text-center { text-align: center; }
+            .text-right { text-align: right; }
+            .text-left { text-align: left; }
+            .bold { font-weight: bold; }
+            .dashed-line { border: none; border-bottom: 1px solid #000; margin: 6px 0; width: 100%; }
+            table { width: 100%; border-collapse: collapse; table-layout: fixed; border: none !important; }
+            tr { border: none !important; outline: none !important; }
+            th { font-weight: bold; font-size: 13px; border: none !important; border-bottom: 1px solid #000 !important; padding: 3px 0; }
+            td { vertical-align: top; padding: 3px 0; font-size: 14px; border: none !important; outline: none !important; }
+            /* El ticket térmico pinta el logo en negro (brightness(0)): en A4 va a color. */
+            .page img { filter: none !important; -webkit-filter: none !important; max-height: 90px !important; }
+            .col-name { width: 68%; }
+            .col-ud { width: 10%; text-align: center; }
+            .col-total { width: 22%; text-align: right; }
+        </style>
+    </template>
+
+    <template id="report_factura_simplificada_a4"
+              inherit_id="pos_conventional_receipt_custom.report_factura_simplificada_80mm">
+        <xpath expr="//style" position="replace">
+            <t t-call="icgmotor_a4_documents.a4_style"/>
+        </xpath>
+    </template>
+
+    <template id="report_pos_order_a4"
+              inherit_id="pos_conventional_receipt_custom.report_pos_order_80mm">
+        <xpath expr="//style" position="replace">
+            <t t-call="icgmotor_a4_documents.a4_style"/>
+        </xpath>
+    </template>
+
+    <!-- Los tres informes de ticket dejan de usar el formato «Ticket 80mm» -->
+    <record id="pos_conventional_receipt_custom.action_factura_simplificada_80mm_pdf"
+            model="ir.actions.report">
+        <field name="name">Factura Simplificada (A4)</field>
+        <field name="paperformat_id" ref="base.paperformat_euro"/>
+    </record>
+    <record id="pos_conventional_receipt_custom.action_report_pos_order_80mm"
+            model="ir.actions.report">
+        <field name="name">Ticket POS (A4)</field>
+        <field name="paperformat_id" ref="base.paperformat_euro"/>
+    </record>
+    <record id="pos_conventional_receipt_custom.action_factura_simplificada_80mm"
+            model="ir.actions.report">
+        <field name="name">Factura Simplificada (A4)</field>
+        <field name="paperformat_id" ref="base.paperformat_euro"/>
+    </record>
+</odoo>
