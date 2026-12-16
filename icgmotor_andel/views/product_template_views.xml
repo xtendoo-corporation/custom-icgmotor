@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="product_template_form_view_andel" model="ir.ui.view">
+        <field name="name">product.template.form.andel</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view" />
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Andel" name="andel" groups="purchase.group_purchase_user">
+                    <div class="mb-3">
+                        <button
+                            name="action_andel_check"
+                            type="object"
+                            string="Consultar stock y precio en Andel"
+                            icon="fa-refresh"
+                            class="btn-primary"
+                            invisible="not andel_cod_interno"
+                        />
+                        <span invisible="andel_cod_interno" class="text-muted">
+                            La referencia interna no es numérica: no se puede
+                            consultar en Andel por código interno.
+                        </span>
+                    </div>
+                    <group>
+                        <group string="Artículo en Andel">
+                            <field name="andel_cod_interno" />
+                            <field name="andel_estado" />
+                            <field name="andel_error" invisible="andel_estado != 'error'" />
+                            <field name="andel_fecha_consulta" />
+                            <field name="andel_ref_andel" />
+                            <field name="andel_ref_prov" />
+                            <field name="andel_descripcion" />
+                            <field name="andel_marca" />
+                            <field name="andel_prov_pref" />
+                        </group>
+                        <group string="Stock y precio">
+                            <field name="andel_stock_sev" />
+                            <field name="andel_stock_mlg" />
+                            <field name="andel_stock_mad" />
+                            <field name="andel_stock_bcn" />
+                            <field name="andel_stock_total" class="fw-bold" />
+                            <field name="andel_precio" />
+                            <field name="andel_descuento" />
+                            <field name="andel_precio_neto" class="fw-bold" />
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_template_tree_view_andel" model="ir.ui.view">
+        <field name="name">product.template.list.andel</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_tree_view" />
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="inside">
+                <field name="andel_stock_total" optional="hide" groups="purchase.group_purchase_user" />
+                <field name="andel_precio_neto" optional="hide" groups="purchase.group_purchase_user" />
+                <field name="andel_fecha_consulta" optional="hide" groups="purchase.group_purchase_user" />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_server_andel_check_products" model="ir.actions.server">
+        <field name="name">Consultar stock y precio en Andel</field>
+        <field name="model_id" ref="product.model_product_template" />
+        <field name="binding_model_id" ref="product.model_product_template" />
+        <field name="binding_view_types">list</field>
+        <field name="group_ids" eval="[(4, ref('purchase.group_purchase_user'))]" />
+        <field name="state">code</field>
+        <field name="code">action = records.action_andel_check()</field>
+    </record>
+</odoo>

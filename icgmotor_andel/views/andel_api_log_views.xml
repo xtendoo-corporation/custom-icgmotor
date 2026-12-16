@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="view_andel_api_log_list" model="ir.ui.view">
+        <field name="name">andel.api.log.list</field>
+        <field name="model">andel.api.log</field>
+        <field name="arch" type="xml">
+            <list
+                string="Llamadas a Andel"
+                create="0"
+                edit="0"
+                decoration-danger="not success"
+            >
+                <field name="create_date" string="Fecha" />
+                <field name="user_id" />
+                <field name="op" />
+                <field name="operation" />
+                <field name="http_status" />
+                <field name="error" />
+                <field name="duration_ms" optional="show" />
+                <field name="company_id" optional="hide" groups="base.group_multi_company" />
+                <field name="success" column_invisible="1" />
+            </list>
+        </field>
+    </record>
+
+    <record id="view_andel_api_log_form" model="ir.ui.view">
+        <field name="name">andel.api.log.form</field>
+        <field name="model">andel.api.log</field>
+        <field name="arch" type="xml">
+            <form string="Llamada a Andel" create="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="create_date" string="Fecha" />
+                            <field name="user_id" />
+                            <field name="op" />
+                            <field name="operation" />
+                        </group>
+                        <group>
+                            <field name="http_status" />
+                            <field name="success" />
+                            <field name="error" />
+                            <field name="duration_ms" />
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Petición" name="request">
+                            <field name="request_body" widget="ace" options="{'mode': 'javascript'}" />
+                        </page>
+                        <page string="Respuesta" name="response">
+                            <field name="response_body" widget="ace" options="{'mode': 'javascript'}" />
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_andel_api_log_search" model="ir.ui.view">
+        <field name="name">andel.api.log.search</field>
+        <field name="model">andel.api.log</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="operation" />
+                <field name="request_body" />
+                <field name="response_body" />
+                <filter name="errors" string="Con error" domain="[('success', '=', False)]" />
+                <separator />
+                <filter name="filter_create_date" string="Fecha" date="create_date" />
+                <group>
+                    <filter name="group_op" string="Operación" context="{'group_by': 'operation'}" />
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_andel_api_log" model="ir.actions.act_window">
+        <field name="name">Registro de llamadas a Andel</field>
+        <field name="res_model">andel.api.log</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

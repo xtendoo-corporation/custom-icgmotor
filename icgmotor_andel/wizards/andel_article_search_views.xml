@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="view_andel_article_search_form" model="ir.ui.view">
+        <field name="name">andel.article.search.form</field>
+        <field name="model">andel.article.search</field>
+        <field name="arch" type="xml">
+            <form string="Consultar artículo en Andel">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="search_type" widget="radio" />
+                        </group>
+                        <group>
+                            <field
+                                name="cod_interno"
+                                invisible="search_type != 'cod_interno'"
+                                options="{'format': false}"
+                            />
+                            <field
+                                name="num_prov"
+                                invisible="search_type not in ('proveedor_andel', 'tecdoc')"
+                                options="{'format': false}"
+                            />
+                            <field
+                                name="referencia"
+                                invisible="search_type not in ('referencia', 'proveedor_andel', 'tecdoc')"
+                            />
+                            <field
+                                name="lista"
+                                invisible="search_type != 'lista'"
+                                placeholder="418;LS867B&#10;29;09241"
+                            />
+                            <div colspan="2">
+                                <button
+                                    name="action_search"
+                                    type="object"
+                                    string="Consultar en Andel"
+                                    icon="fa-search"
+                                    class="btn-primary"
+                                />
+                            </div>
+                        </group>
+                    </group>
+                    <div invisible="not result_message" class="alert alert-info" role="status">
+                        <field name="result_message" nolabel="1" />
+                    </div>
+                    <field name="line_ids" nolabel="1">
+                        <list>
+                            <field name="cod_interno" options="{'format': false}" />
+                            <field name="ref_andel" />
+                            <field name="ref_prov" />
+                            <field name="marca" />
+                            <field name="descripcion" />
+                            <field name="prov_pref" optional="hide" options="{'format': false}" />
+                            <field name="stock_sev" optional="show" />
+                            <field name="stock_mlg" optional="show" />
+                            <field name="stock_mad" optional="show" />
+                            <field name="stock_bcn" optional="show" />
+                            <field name="stock_total" />
+                            <field name="precio" />
+                            <field name="descuento" />
+                            <field name="precio_neto" />
+                            <field name="product_tmpl_id" />
+                            <button
+                                name="action_open_product"
+                                type="object"
+                                icon="fa-external-link"
+                                title="Abrir producto"
+                                invisible="not product_tmpl_id"
+                            />
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_andel_article_search" model="ir.actions.act_window">
+        <field name="name">Consultar artículo en Andel</field>
+        <field name="res_model">andel.article.search</field>
+        <field name="view_mode">form</field>
+        <field name="target">current</field>
+    </record>
+</odoo>

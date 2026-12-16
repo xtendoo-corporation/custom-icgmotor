@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_andel_api_log_system,andel.api.log system,model_andel_api_log,base.group_system,1,0,0,1
+access_andel_article_search_user,andel.article.search purchase user,model_andel_article_search,purchase.group_purchase_user,1,1,1,1
+access_andel_article_search_line_user,andel.article.search.line purchase user,model_andel_article_search_line,purchase.group_purchase_user,1,1,1,1
