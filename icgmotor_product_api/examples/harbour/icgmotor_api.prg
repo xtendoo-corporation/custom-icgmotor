@@ -10,7 +10,7 @@
  */
 
 #define ICG_URL   "https://icgmotor.xtd.es/api/icgmotor/v1"
-#define ICG_LOTE  500          // máximo de elementos por petición
+#define ICG_LOTE  100          // elementos por petición (máx. 500; 100 recomendado)
 
 REQUEST HB_CODEPAGE_ESWIN
 

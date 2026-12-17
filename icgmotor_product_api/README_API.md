@@ -62,7 +62,11 @@ textos), p.ej. si el proveedor no existe en Odoo. Los avisos no cuentan como
 error.
 
 Cada elemento se procesa de forma independiente: un error en uno **no** impide
-guardar los demás. Máximo **500 elementos** por petición.
+guardar los demás. Máximo **500 elementos** por petición, pero se recomienda
+enviar lotes de **100**: un lote de 500 artículos tarda 40–110 s en procesarse
+y, con el servidor cargado, puede superar los límites de Odoo y devolver un
+**502**. Si una petición devuelve 502/504 o falla la red, **reenviar el mismo
+lote**: es seguro, lo ya guardado sale como `sin_cambios`.
 
 Respuesta de un lote:
 
@@ -144,8 +148,8 @@ el código en lugar de crear otra.
 |-----------------------|---------------|------------|-------|
 | `referencia`          | texto         | `Codigo`   | **Clave.** Referencia interna del artículo en Odoo. |
 | `nombre`              | texto         | `Nombre`   | Obligatorio al crear. |
-| `codigo_barras`       | texto / null  | `CODEBAR`  | EAN. Debe ser único en Odoo. `null` lo borra. |
-| `familia`             | texto         | `FAMILIA`  | `codigo` de una familia existente. |
+| `codigo_barras`       | texto / null  | `CODEBAR`  | EAN. `null`, `""` o solo ceros (`"0"`) = sin código. Si ya lo tiene otro artículo, el artículo se guarda igualmente **sin cambiar el código de barras** y se devuelve un aviso. |
+| `familia`             | texto         | `FAMILIA`  | `codigo` de una familia existente. Si no existe tal cual, se prueba sin los puntos finales (`ELE.ELUC.1.` → `ELE.ELUC.1`). |
 | `tipo_articulo`       | texto / null  | `CCODTIP`  | `codigo` de un tipo de artículo existente (`/types`). `null` o `""` lo quita. |
 | `tipo`                | texto         | –          | `almacenable` (controla stock), `consumible` o `servicio`. Si no se envía al crear: `consumible`. |
 | `precio_venta`        | número        | `pVenta1`  | Precio de venta sin IVA. |

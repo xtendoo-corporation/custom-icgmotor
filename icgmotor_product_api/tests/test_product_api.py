@@ -360,3 +360,37 @@ class TestProductApi(HttpCase):
         self.assertEqual(result["resultado"], "creado")
         self.assertIn("sin proveedor", result["avisos"][0])
         self.assertFalse(self._product("TGE-V1").seller_ids)
+
+    def test_family_trailing_dot_fallback(self):
+        self._call("POST", "/families", {"familias": [
+            {"codigo": "TDOT.A.1", "nombre": "Sin punto"},
+            {"codigo": "TDOT.B.1", "nombre": "Sin punto B"},
+            {"codigo": "TDOT.B.1.", "nombre": "Con punto B"},
+        ]})
+        status, data = self._call("POST", "/products", {"articulos": [
+            {"referencia": "TDOT-1", "nombre": "X", "familia": "TDOT.A.1."},
+            {"referencia": "TDOT-2", "nombre": "X", "familia": "TDOT.B.1."},
+        ]})
+        self.assertTrue(data["success"], data)
+        self.assertEqual(self._product("TDOT-1").categ_id, self._family("TDOT.A.1"))
+        # Si existe el código exacto, se usa ese
+        self.assertEqual(self._product("TDOT-2").categ_id, self._family("TDOT.B.1."))
+
+    def test_barcode_duplicate_and_zero(self):
+        status, data = self._call("POST", "/products", {"articulos": [
+            {"referencia": "TBC-1", "nombre": "X", "codigo_barras": "8499999000035"},
+            {"referencia": "TBC-2", "nombre": "Y", "codigo_barras": "8499999000035"},
+            {"referencia": "TBC-3", "nombre": "Z", "codigo_barras": "0"},
+            {"referencia": "TBC-4", "nombre": "W", "codigo_barras": "0"},
+        ]})
+        self.assertTrue(data["success"], data)
+        self.assertEqual(data["creados"], 4)
+        self.assertEqual(self._product("TBC-1").barcode, "8499999000035")
+        self.assertFalse(self._product("TBC-2").barcode)
+        self.assertIn("TBC-1", data["resultados"][1]["avisos"][0])
+        self.assertFalse(self._product("TBC-3").barcode)
+        self.assertFalse(self._product("TBC-4").barcode)
+        # Reenviar el mismo artículo con su propio código no es conflicto
+        status, data = self._call("POST", "/products", {"articulos": [
+            {"referencia": "TBC-1", "codigo_barras": "8499999000035"}]})
+        self.assertEqual(data["resultados"][0]["resultado"], "sin_cambios", data)

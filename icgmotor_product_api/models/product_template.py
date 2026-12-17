@@ -75,13 +75,20 @@ class ProductTemplate(models.Model):
                 "Corrígelo manualmente antes de sincronizar."
             )
         vals = {}
+        warnings = []
         if "nombre" in item or not product:
             vals["name"] = get_str(item, "nombre", required=True)
         if "codigo_barras" in item:
-            vals["barcode"] = get_str(item, "codigo_barras", allow_empty=True)
+            barcode, warning = self._icgmotor_check_barcode(
+                get_str(item, "codigo_barras", allow_empty=True), product
+            )
+            if warning:
+                warnings.append(warning)
+            else:
+                vals["barcode"] = barcode
         if "familia" in item:
             family_code = get_str(item, "familia", required=True)
-            family = self.env["product.category"]._icgmotor_find_by_code(family_code)
+            family = self._icgmotor_find_family(family_code)
             if not family:
                 raise UserError(f"No existe la familia con código '{family_code}'.")
             vals["categ_id"] = family.id
@@ -144,7 +151,6 @@ class ProductTemplate(models.Model):
                 )
             vals["tracking"] = "lot" if lots else "none"
 
-        warnings = []
         vendor = self.env["res.partner"]
         if item.get("proveedor") not in (None, ""):
             vendor, warning = self._icgmotor_find_vendor(get_str(item, "proveedor"))
@@ -171,6 +177,49 @@ class ProductTemplate(models.Model):
             if product._icgmotor_set_main_vendor(vendor, price) and outcome == "sin_cambios":
                 outcome = "actualizado"
         return product, outcome, warnings
+
+    @api.model
+    def _icgmotor_find_family(self, code):
+        """Familia por código; si no existe, prueba sin los puntos finales.
+
+        En GESTOOL el código de familia del artículo puede llevar el
+        separador del último nivel vacío ('ELE.ELUC.1.') mientras que la
+        familia se envió sin él ('ELE.ELUC.1'). Primero se busca el código
+        exacto, porque ambos pueden existir como familias distintas.
+        """
+        Category = self.env["product.category"]
+        family = Category._icgmotor_find_by_code(code)
+        if not family and code.rstrip(".") and code.rstrip(".") != code:
+            family = Category._icgmotor_find_by_code(code.rstrip("."))
+        return family
+
+    @api.model
+    def _icgmotor_check_barcode(self, barcode, product):
+        """Valida el código de barras antes de guardarlo.
+
+        * Vacío o solo ceros ('0', '0000…'): se trata como sin código.
+        * Ya asignado a otro artículo: no se guarda (el artículo sí) y se
+          devuelve un aviso, en lugar de rechazar el artículo entero.
+
+        :returns: ``(codigo, aviso)``; con aviso, el código no debe escribirse.
+        """
+        if not barcode or not barcode.strip("0"):
+            return False, None
+        clash = (
+            self.env["product.product"]
+            .with_context(active_test=False)
+            .search(
+                [("barcode", "=", barcode), ("product_tmpl_id", "not in", product.ids)],
+                limit=1,
+            )
+        )
+        if clash:
+            return False, (
+                f"El código de barras '{barcode}' ya lo tiene el artículo "
+                f"'{clash.default_code or clash.display_name}': se guarda sin "
+                "cambiar el código de barras."
+            )
+        return barcode, None
 
     @api.model
     def _icgmotor_get_tag_ids(self, type_code, product):
