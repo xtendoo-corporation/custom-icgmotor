@@ -149,7 +149,7 @@ class AndelApi(models.AbstractModel):
             raise andel_error(
                 "Falta configurar la conexión con Andel ("
                 + ", ".join(missing)
-                + ") en Ajustes > Compra > Andel Automoción.",
+                + ") en Ajustes > Ajustes generales > Andel Automoción.",
                 transport=True,
             )
         return config

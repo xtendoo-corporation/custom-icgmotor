@@ -9,9 +9,9 @@ obsoleta: devuelve 404 por HTTPS y 503 por HTTP. La nueva URL se comprobó el
 
 ## Configuración
 
-*Ajustes > Compra > Andel Automoción* (solo administradores):
+*Ajustes > Ajustes generales > Andel Automoción* (solo administradores):
 
-* **URL API Andel**: por defecto la URL del manual.
+* **URL API Andel**: por defecto la URL real (`portal.andelautomocion.com`).
 * **Token público**: cabecera `Authorization: Bearer`. Lo facilita Andel.
 * **Usuario / contraseña**: los de la tienda en Andel. Van en el JSON de cada operación.
 * **Tiempo de espera**: segundos máximos de espera por llamada (por defecto 30).
