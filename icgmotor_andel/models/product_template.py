@@ -2,7 +2,7 @@
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
-from .andel_api import AndelApiError, to_int
+from .andel_api import is_transport_error, to_int
 
 # Máximo de productos por consulta (una llamada a Andel por producto).
 MAX_PRODUCTS_PER_CHECK = 200
@@ -77,8 +77,8 @@ class ProductTemplate(models.Model):
             code = product.andel_cod_interno
             try:
                 articles = Api.andel_article_by_id(code)
-            except AndelApiError as exc:
-                if exc.transport:
+            except UserError as exc:
+                if is_transport_error(exc):
                     if not any(counts.values()):
                         raise
                     interrupted = exc.args[0]

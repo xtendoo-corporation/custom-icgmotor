@@ -38,18 +38,37 @@ STOCK_FIELDS = (
 ERROR_KEYS = ("message", "mensaje", "error", "msg", "descripcion")
 
 
-class AndelApiError(UserError):
-    """Error al llamar a Andel.
+# Explicación de los estados HTTP más habituales al llamar a Andel.
+HTTP_HINTS = {
+    401: "Andel no ha aceptado el token público",
+    403: "Andel no permite el acceso con este token o desde este servidor",
+    404: "la dirección de la API no existe en el servidor de Andel; revisa la "
+    "URL o consulta con el Dpto. Informático de Andel",
+    500: "error interno en el servidor de Andel",
+    502: "el servicio de Andel no está disponible",
+    503: "el servicio de Andel no está disponible (caído o en mantenimiento)",
+    504: "el servicio de Andel no ha respondido a tiempo",
+}
 
-    ``transport=True``: no se ha obtenido respuesta válida (red, HTTP, JSON,
-    credenciales sin configurar…), por lo que no tiene sentido seguir
-    haciendo más llamadas. ``transport=False``: Andel ha respondido
-    ``success=false`` a esta petición concreta.
+
+def andel_error(message, transport=False):
+    """``UserError`` de una llamada a Andel.
+
+    Se usa ``UserError`` tal cual (no una subclase) para que el cliente web
+    lo muestre como aviso y no como error con traza técnica.
+
+    ``andel_transport=True``: no se ha obtenido respuesta válida (red, HTTP,
+    JSON, credenciales sin configurar…), así que no tiene sentido hacer más
+    llamadas. ``False``: Andel ha respondido ``success=false`` a esta
+    petición concreta.
     """
+    error = UserError(message)
+    error.andel_transport = transport
+    return error
 
-    def __init__(self, message, transport=False):
-        super().__init__(message)
-        self.transport = transport
+
+def is_transport_error(error):
+    return getattr(error, "andel_transport", True)
 
 
 def to_float(value):
@@ -127,7 +146,7 @@ class AndelApi(models.AbstractModel):
         }
         missing = [label for key, label in labels.items() if not config[key]]
         if missing:
-            raise AndelApiError(
+            raise andel_error(
                 "Falta configurar la conexión con Andel ("
                 + ", ".join(missing)
                 + ") en Ajustes > Compra > Andel Automoción.",
@@ -142,7 +161,7 @@ class AndelApi(models.AbstractModel):
         Cada llamada queda en ``andel.api.log`` (con la contraseña oculta),
         también cuando falla.
 
-        :raises AndelApiError: si no hay respuesta válida o ``success`` es falso.
+        :raises UserError: (``andel_error``) si no hay respuesta válida o ``success`` es falso.
         """
         config = self._andel_get_config()
         operation = OPERATIONS.get(op, str(op))
@@ -165,7 +184,9 @@ class AndelApi(models.AbstractModel):
             )
             status, text = response.status_code, response.text
             if status >= 400:
-                error, transport = f"Andel ha respondido HTTP {status}", True
+                hint = HTTP_HINTS.get(status)
+                error = f"Andel ha respondido HTTP {status}" + (f": {hint}" if hint else "")
+                transport = True
             else:
                 data = response.json()
                 if not isinstance(data, dict):
@@ -198,7 +219,7 @@ class AndelApi(models.AbstractModel):
             }
         )
         if error:
-            raise AndelApiError(f"Andel ({operation}): {error}", transport=transport)
+            raise andel_error(f"Andel ({operation}): {error}", transport=transport)
         return data
 
     @api.model

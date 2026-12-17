@@ -131,6 +131,9 @@ class TestAndelApi(TransactionCase):
                 self.product.action_andel_check()
             except UserError as exc:
                 self.assertIn(expected, exc.args[0])
+                # UserError exacto: el cliente web lo muestra como aviso, una
+                # subclase saldría como error con traza técnica.
+                self.assertIs(type(exc), UserError)
             else:
                 self.fail("Se esperaba un error de conexión con Andel")
 
@@ -140,9 +143,14 @@ class TestAndelApi(TransactionCase):
             [FakeResponse("<html>502</html>", status=502)], "HTTP 502"
         )
         self._check_error(requests.ConnectionError("refused"), "No se ha podido conectar")
+        self._check_error(
+            [FakeResponse("<html>404</html>", status=404)],
+            "HTTP 404: la dirección de la API no existe",
+        )
         logs = self.Log.search([("success", "=", False)])
-        self.assertEqual(len(logs), 3)
-        self.assertEqual(logs[1].http_status, 502)
+        self.assertEqual(len(logs), 4)
+        self.assertEqual(logs[0].http_status, 404)
+        self.assertEqual(logs[2].http_status, 502)
 
     def test_transport_error_after_some_products_keeps_results(self):
         product2 = self.product.copy({"default_code": "0000222"})

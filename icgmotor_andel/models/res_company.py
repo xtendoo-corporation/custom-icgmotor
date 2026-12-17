@@ -1,7 +1,7 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0)
 from odoo import fields, models
 
-ANDEL_DEFAULT_URL = "https://pedidos.andelautomocion.com/pedidosweb/api/andel"
+ANDEL_DEFAULT_URL = "https://portal.andelautomocion.com/api/andel"
 
 
 class ResCompany(models.Model):

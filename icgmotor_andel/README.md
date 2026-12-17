@@ -1,18 +1,20 @@
 # ICG Motor - Conector Andel Automoción
 
-Conexión con la API pública de Andel Automoción
-(`https://pedidos.andelautomocion.com/pedidosweb/api/andel`, manual del 01/09/2025).
+Conexión con la API pública de Andel Automoción (manual del 01/09/2025).
+
+**URL real: `https://portal.andelautomocion.com/api/andel`.** La URL que figura en
+el manual (`https://pedidos.andelautomocion.com/pedidosweb/api/andel`) está
+obsoleta: devuelve 404 por HTTPS y 503 por HTTP. La nueva URL se comprobó el
+17/12/2026 con las credenciales de producción.
 
 ## Configuración
 
 *Ajustes > Compra > Andel Automoción* (solo administradores):
 
-| Campo | Descripción |
-|---|---|
-| URL API Andel | Por defecto la URL del manual. |
-| Token público | Cabecera `Authorization: Bearer`. Lo facilita Andel. |
-| Usuario / contraseña | Los de la tienda en Andel. Van en el JSON de cada operación. |
-| Tiempo de espera | Segundos máximos de espera por llamada (por defecto 30). |
+* **URL API Andel**: por defecto la URL del manual.
+* **Token público**: cabecera `Authorization: Bearer`. Lo facilita Andel.
+* **Usuario / contraseña**: los de la tienda en Andel. Van en el JSON de cada operación.
+* **Tiempo de espera**: segundos máximos de espera por llamada (por defecto 30).
 
 El botón **Probar conexión** guarda los ajustes y hace una consulta de prueba.
 Todas las llamadas quedan en *Compras > Andel > Registro de llamadas*, con la
