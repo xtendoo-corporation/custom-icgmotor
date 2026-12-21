@@ -31,10 +31,9 @@ marcas, y en cualquier orden.
   interna** del producto. Si Excel ha quitado los ceros a la izquierda, se
   vuelven a poner (`3362` → `0003362`).
 * Todos los productos de una misma fila que existen en Odoo quedan como
-  productos opcionales unos de otros, en los dos campos:
-  * *Ventas > Productos opcionales*;
-  * *Punto de venta > Productos opcionales* (el TPV los sugiere al añadir el
-    artículo).
+  productos opcionales unos de otros, en *Ventas > Productos opcionales* y en
+  *Punto de venta > Productos opcionales* (el TPV los sugiere al añadir el
+  artículo).
 * Solo **añade**: nunca quita un producto opcional que ya exista. Importar dos
   veces el mismo fichero no duplica nada.
 * Los códigos que no existen en Odoo se listan en *Códigos no encontrados* con su
