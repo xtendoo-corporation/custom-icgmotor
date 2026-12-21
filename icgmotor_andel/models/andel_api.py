@@ -8,7 +8,9 @@ público va en la cabecera ``Authorization: Bearer``.
 
 import json
 import logging
+import re
 import time
+from datetime import datetime
 
 import requests
 
@@ -24,6 +26,8 @@ OPERATIONS = {
     52: "GetArticleXRefyProvList",
     53: "GetArticlesXRef",
     54: "GetArticleXTecdoc",
+    55: "GetMarcasYFamilias",
+    60: "GetTarifas",
 }
 
 STOCK_FIELDS = (
@@ -87,6 +91,49 @@ def to_int(value):
     return int(to_float(value))
 
 
+def to_date(value):
+    """Fecha de Andel ('20261101') a date; vacía o inválida → False."""
+    value = str(value or "").strip()
+    if len(value) != 8 or not value.isdigit():
+        return False
+    try:
+        return datetime.strptime(value, "%Y%m%d").date()
+    except ValueError:
+        return False
+
+
+# Máximo de parejas proveedor/referencia por llamada a la op 52.
+MAX_LIST_ITEMS = 100
+
+
+def parse_prov_ref_list(raw_text):
+    """Texto con una línea "numProv;referencia" por artículo a ``[(num, ref)]``.
+
+    Admite ';', ',', tabulador o espacio como separador.
+    """
+    items = []
+    for number, raw in enumerate((raw_text or "").splitlines(), start=1):
+        raw = raw.strip()
+        if not raw:
+            continue
+        parts = re.split(r"[;,\t ]+", raw, maxsplit=1)
+        if len(parts) != 2 or not parts[0].isdigit() or not parts[1].strip():
+            raise UserError(
+                f"Línea {number} de la lista no válida: '{raw}'. "
+                "Formato: número de proveedor;referencia"
+            )
+        items.append((int(parts[0]), parts[1].strip()))
+    if not items:
+        raise UserError("La lista está vacía.")
+    if len(items) > MAX_LIST_ITEMS:
+        raise UserError(f"Como máximo {MAX_LIST_ITEMS} líneas por consulta.")
+    return items
+
+
+def text(value):
+    return str(value if value is not None else "").strip()
+
+
 class AndelApi(models.AbstractModel):
     _name = "andel.api"
     _description = "Cliente API Andel Automoción"
@@ -124,6 +171,82 @@ class AndelApi(models.AbstractModel):
         """op 54: artículo por número de proveedor en TecDoc + referencia."""
         data = self._andel_call(54, {"numProv": int(num_prov), "refer": refer})
         return self._andel_parse_articles(data)
+
+    # ------------------------------------------------------------------
+    # Marcas y familias (op 55) y tarifas (op 60)
+    # ------------------------------------------------------------------
+    @api.model
+    def andel_brands_families(self, marca="", fam1="", fam2=""):
+        """op 55: marcas y familias/subfamilias (filtros opcionales)."""
+        data = self._andel_call(
+            55, {"marca": marca or "", "fam1": fam1 or "", "fam2": fam2 or ""}
+        )
+        return [
+            {
+                "marca": text(row.get("marca")),
+                **{f"fam{n}": text(row.get(f"fam{n}")) for n in range(1, 5)},
+                **{f"fam{n}_desc": text(row.get(f"fam{n}desc")) for n in range(1, 5)},
+            }
+            for row in data.get("marcasYFamilias") or []
+            if isinstance(row, dict)
+        ]
+
+    @api.model
+    def andel_tariffs(self):
+        """op 60 ALL: cabeceras de todas las tarifas."""
+        data = self._andel_call(60, {"idOp": "ALL", "valor": "", "lang": "es"})
+        return [
+            {
+                "id_tarifa": to_int(row.get("idTarifa")),
+                "descripcion": text(row.get("descripcion")),
+                "fecha_vigor": to_date(row.get("fechaVigor")),
+                "familia1": text(row.get("familia1")),
+                "familia2": text(row.get("familia2")),
+                "marca_isi": text(row.get("marcaIsi")),
+            }
+            for row in data.get("tarifaCab") or []
+            if isinstance(row, dict)
+        ]
+
+    @api.model
+    def andel_tariff_lines(self, id_tarifa):
+        """op 60 DWN: líneas de una tarifa, sin convertir (pueden ser miles).
+
+        Usar ``_andel_parse_tariff_line`` sólo con las que interesen.
+        """
+        data = self._andel_call(
+            60, {"idOp": "DWN", "valor": str(int(id_tarifa)), "lang": "es"}
+        )
+        return [row for row in data.get("tarifaDet") or [] if isinstance(row, dict)]
+
+    @api.model
+    def _andel_parse_tariff_line(self, raw):
+        price = to_float(raw.get("precioVigor"))
+        discount = to_float(raw.get("dtoVigor"))
+        return {
+            "id_tarifa": to_int(raw.get("idTarifa")),
+            "cod_interno": to_int(raw.get("codInterno")),
+            "descripcion": text(raw.get("descripcion")),
+            "ref_prov": text(raw.get("refProv")),
+            "ref_andel": text(raw.get("refAndel")),
+            "ean13": text(raw.get("ean13")),
+            "marca": text(raw.get("marca")),
+            **{f"familia{n}": text(raw.get(f"familia{n}")) for n in range(1, 5)},
+            "estado": text(raw.get("estado")),
+            "lote": to_float(raw.get("lote")),
+            "litros_sigaus": to_float(raw.get("litrosSigaus")),
+            "fecha_vigor": to_date(raw.get("fechaVigor")),
+            "precio": price,
+            "descuento": discount,
+            "precio_neto": price * (1 - discount / 100.0),
+            "precio_anterior": to_float(raw.get("precioAnterior")),
+            "descuento_anterior": to_float(raw.get("dtoAnterior")),
+            "ref_casco": text(raw.get("refCasco")),
+            "neto_casco": to_float(raw.get("netoCasco")),
+            "prov_pref": to_int(raw.get("provPref")),
+            "sustituye_a": text(raw.get("sustituyeA")),
+            "sustituido_por": text(raw.get("sustituidoPor")),
+        }
 
     # ------------------------------------------------------------------
     # Transporte
@@ -307,6 +430,20 @@ class AndelApi(models.AbstractModel):
             if code in codes and code not in result:
                 result[code] = variant.product_tmpl_id
         return result
+
+    @api.model
+    def _andel_store_articles(self, articles):
+        """Guarda cada artículo como última consulta del producto de Odoo con
+        su código interno.
+
+        :returns: ``{cod_interno: product.template}`` de los encontrados.
+        """
+        products = self._andel_find_products([a["cod_interno"] for a in articles])
+        for article in articles:
+            product = products.get(article["cod_interno"])
+            if product:
+                product.sudo().write(self._andel_product_vals(article))
+        return products
 
     @api.model
     def _andel_product_vals(self, article):

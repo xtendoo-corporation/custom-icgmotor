@@ -5,7 +5,7 @@
         "Conexión con la API pública de Andel Automoción: consulta de stock "
         "y precios de artículos desde productos y pedidos de compra."
     ),
-    "version": "19.0.1.0.1",
+    "version": "19.0.1.1.0",
     "category": "Inventory/Purchase",
     "author": "Xtendoo",
     "website": "https://www.xtendoo.es",

@@ -1,8 +1,8 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0)
-import re
-
 from odoo import fields, models
 from odoo.exceptions import UserError
+
+from ..models.andel_api import parse_prov_ref_list
 
 SEARCH_TYPES = [
     ("cod_interno", "Código interno Andel"),
@@ -11,9 +11,6 @@ SEARCH_TYPES = [
     ("tecdoc", "Proveedor TecDoc + referencia"),
     ("lista", "Lista proveedor Andel + referencia"),
 ]
-
-MAX_LIST_ITEMS = 100
-
 
 class AndelArticleSearch(models.TransientModel):
     _name = "andel.article.search"
@@ -61,12 +58,8 @@ class AndelArticleSearch(models.TransientModel):
         else:
             articles = Api.andel_articles_by_ref_prov_list(self._parse_list())
 
-        products = Api._andel_find_products([a["cod_interno"] for a in articles])
         # El resultado también queda como última consulta en el producto.
-        for article in articles:
-            product = products.get(article["cod_interno"])
-            if product:
-                product.sudo().write(Api._andel_product_vals(article))
+        products = Api._andel_store_articles(articles)
         self.line_ids = [fields.Command.clear()] + [
             fields.Command.create(
                 {
@@ -90,23 +83,7 @@ class AndelArticleSearch(models.TransientModel):
         return reference
 
     def _parse_list(self):
-        items = []
-        for number, raw in enumerate((self.lista or "").splitlines(), start=1):
-            raw = raw.strip()
-            if not raw:
-                continue
-            parts = re.split(r"[;,\t ]+", raw, maxsplit=1)
-            if len(parts) != 2 or not parts[0].isdigit() or not parts[1].strip():
-                raise UserError(
-                    f"Línea {number} de la lista no válida: '{raw}'. "
-                    "Formato: número de proveedor;referencia"
-                )
-            items.append((int(parts[0]), parts[1].strip()))
-        if not items:
-            raise UserError("La lista está vacía.")
-        if len(items) > MAX_LIST_ITEMS:
-            raise UserError(f"Como máximo {MAX_LIST_ITEMS} líneas por consulta.")
-        return items
+        return parse_prov_ref_list(self.lista)
 
 
 class AndelArticleSearchLine(models.TransientModel):

@@ -53,7 +53,39 @@ y su stock Andel se pone a 0.
 La consulta **no modifica** el coste ni las tarifas de proveedor del producto.
 Esos datos los envía GESTOOL.
 
+## Pestañas de la ficha de producto
+
+La pestaña *Andel* del producto tiene una subpestaña por cada consulta de la API.
+Los datos de cada consulta se rellenan con lo que ya se sabe del producto (lo que
+devolvió la op 50 y su categoría) y se pueden cambiar antes de consultar. No se
+guardan en el producto. Si el producto aún no se ha consultado por código interno,
+se hace primero esa consulta para conocer su referencia, proveedor y marca.
+
+* **Código interno** (op 50): stock y precio, como antes.
+* **Proveedor + referencia** (op 51).
+* **Lista proveedor + referencia** (op 52): una pareja `proveedor;referencia` por línea.
+* **Referencia** (op 53): artículos de todas las marcas con esa referencia.
+* **TecDoc** (op 54): el número de proveedor de TecDoc hay que escribirlo, porque
+  no es el de Andel.
+* **Marcas y familias** (op 55): filtros opcionales de marca, familia 1 y familia 2.
+  En negrita, la familia que coincide con la categoría del producto.
+* **Tarifas** (op 60): busca el producto en las tarifas de Andel y muestra precio,
+  descuento, neto, precio anterior, estado y sustituciones. Con *Nº tarifa* busca
+  solo en esa.
+
+Sin *Nº tarifa*, la pestaña *Tarifas* revisa como mucho 5 tarifas de la familia
+del producto:
+
+* primero las que tienen la misma familia 1 y familia 2;
+* después las de la familia 1 sin familia 2;
+* la familia se toma del código de la categoría (GESTOOL) o, si no lo tiene,
+  de las familias de su marca en Andel (op 55).
+
+En las pestañas de artículos (op 51 a 54), el resultado marca qué artículos existen
+en Odoo y permite abrirlos. Esos productos también guardan el resultado como
+última consulta. Cada consulta sustituye el resultado anterior de su pestaña.
+
 ## Pendiente
 
-* Tarifas (op 60): descarga de tarifas y alta y actualización de productos.
+* Tarifas (op 60): sincronización masiva, y alta y actualización de productos.
 * Históricos de albaranes y facturas (op 7, 8, 20 y 21).

@@ -7,43 +7,318 @@
         <field name="arch" type="xml">
             <xpath expr="//notebook" position="inside">
                 <page string="Andel" name="andel" groups="purchase.group_purchase_user">
-                    <div class="mb-3">
-                        <button
-                            name="action_andel_check"
-                            type="object"
-                            string="Consultar stock y precio en Andel"
-                            icon="fa-refresh"
-                            class="btn-primary"
-                            invisible="not andel_cod_interno"
-                        />
-                        <span invisible="andel_cod_interno" class="text-muted">
-                            La referencia interna no es numérica: no se puede
-                            consultar en Andel por código interno.
-                        </span>
-                    </div>
-                    <group>
-                        <group string="Artículo en Andel">
-                            <field name="andel_cod_interno" />
-                            <field name="andel_estado" />
-                            <field name="andel_error" invisible="andel_estado != 'error'" />
-                            <field name="andel_fecha_consulta" />
-                            <field name="andel_ref_andel" />
-                            <field name="andel_ref_prov" />
-                            <field name="andel_descripcion" />
-                            <field name="andel_marca" />
-                            <field name="andel_prov_pref" />
-                        </group>
-                        <group string="Stock y precio">
-                            <field name="andel_stock_sev" />
-                            <field name="andel_stock_mlg" />
-                            <field name="andel_stock_mad" />
-                            <field name="andel_stock_bcn" />
-                            <field name="andel_stock_total" class="fw-bold" />
-                            <field name="andel_precio" />
-                            <field name="andel_descuento" />
-                            <field name="andel_precio_neto" class="fw-bold" />
-                        </group>
-                    </group>
+                    <notebook>
+                        <page string="Código interno" name="andel_op50">
+                            <p class="text-muted">Operación 50 (GetArticleXId): stock y
+                                precio del artículo por su código interno de Andel, que es la
+                                referencia interna del producto. El resultado se guarda en el
+                                producto.</p>
+                            <div class="mb-3">
+                                <button
+                                    name="action_andel_check"
+                                    type="object"
+                                    string="Consultar stock y precio en Andel"
+                                    icon="fa-refresh"
+                                    class="btn-primary"
+                                    invisible="not andel_cod_interno"
+                                />
+                                <span invisible="andel_cod_interno" class="text-muted">
+                                    La referencia interna no es numérica: no se puede
+                                    consultar en Andel por código interno.
+                                </span>
+                            </div>
+                            <group>
+                                <group string="Artículo en Andel">
+                                    <field name="andel_cod_interno" />
+                                    <field name="andel_estado" />
+                                    <field name="andel_error" invisible="andel_estado != 'error'" />
+                                    <field name="andel_fecha_consulta" />
+                                    <field name="andel_ref_andel" />
+                                    <field name="andel_ref_prov" />
+                                    <field name="andel_descripcion" />
+                                    <field name="andel_marca" />
+                                    <field name="andel_prov_pref" />
+                                </group>
+                                <group string="Stock y precio">
+                                    <field name="andel_stock_sev" />
+                                    <field name="andel_stock_mlg" />
+                                    <field name="andel_stock_mad" />
+                                    <field name="andel_stock_bcn" />
+                                    <field name="andel_stock_total" class="fw-bold" />
+                                    <field name="andel_precio" />
+                                    <field name="andel_descuento" />
+                                    <field name="andel_precio_neto" class="fw-bold" />
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Proveedor + referencia" name="andel_op51">
+                            <p class="text-muted">Operación 51 (GetArticleXRefyProv): artículo por número de proveedor (marca) en Andel y referencia exacta.</p>
+                            <group>
+                                <field name="andel_q51_num_prov" />
+                                <field name="andel_q51_refer" string="Referencia" />
+                            </group>
+                            <div class="mb-3">
+                                <button
+                                    name="action_andel_query_51"
+                                    type="object"
+                                    string="Consultar en Andel"
+                                    icon="fa-search"
+                                    class="btn-primary"
+                                    context="{'andel_num_prov': andel_q51_num_prov, 'andel_refer': andel_q51_refer}"
+                                />
+                            </div>
+                            <group>
+                                <field name="andel_result_51_ids" nolabel="1" colspan="2">
+                                    <list create="0" delete="0" decoration-bf="es_este_producto">
+                                        <field name="es_este_producto" column_invisible="1" />
+                                        <field name="cod_interno" />
+                                        <field name="ref_andel" />
+                                        <field name="ref_prov" />
+                                        <field name="descripcion" />
+                                        <field name="marca" />
+                                        <field name="prov_pref" optional="hide" />
+                                        <field name="stock_sev" optional="show" />
+                                        <field name="stock_mlg" optional="show" />
+                                        <field name="stock_mad" optional="show" />
+                                        <field name="stock_bcn" optional="show" />
+                                        <field name="stock_total" />
+                                        <field name="precio" optional="hide" />
+                                        <field name="descuento" optional="hide" />
+                                        <field name="precio_neto" optional="hide" />
+                                        <field name="match_tmpl_id" />
+                                        <button
+                                            name="action_open_product"
+                                            type="object"
+                                            icon="fa-external-link"
+                                            title="Abrir producto"
+                                            invisible="not match_tmpl_id or es_este_producto"
+                                        />
+                                        <field name="fecha_consulta" optional="hide" />
+                                    </list>
+                                </field>
+                            </group>
+                        </page>
+                        <page string="Lista proveedor + referencia" name="andel_op52">
+                            <p class="text-muted">Operación 52 (GetArticleXRefyProvList): varias parejas proveedor Andel;referencia a la vez, una por línea (máximo 100).</p>
+                            <group>
+                                <field name="andel_q52_lista" string="Lista" placeholder="418;LS867B" />
+                            </group>
+                            <div class="mb-3">
+                                <button
+                                    name="action_andel_query_52"
+                                    type="object"
+                                    string="Consultar en Andel"
+                                    icon="fa-search"
+                                    class="btn-primary"
+                                    context="{'andel_lista': andel_q52_lista}"
+                                />
+                            </div>
+                            <group>
+                                <field name="andel_result_52_ids" nolabel="1" colspan="2">
+                                    <list create="0" delete="0" decoration-bf="es_este_producto">
+                                        <field name="es_este_producto" column_invisible="1" />
+                                        <field name="cod_interno" />
+                                        <field name="ref_andel" />
+                                        <field name="ref_prov" />
+                                        <field name="descripcion" />
+                                        <field name="marca" />
+                                        <field name="prov_pref" optional="hide" />
+                                        <field name="stock_sev" optional="show" />
+                                        <field name="stock_mlg" optional="show" />
+                                        <field name="stock_mad" optional="show" />
+                                        <field name="stock_bcn" optional="show" />
+                                        <field name="stock_total" />
+                                        <field name="precio" optional="hide" />
+                                        <field name="descuento" optional="hide" />
+                                        <field name="precio_neto" optional="hide" />
+                                        <field name="match_tmpl_id" />
+                                        <button
+                                            name="action_open_product"
+                                            type="object"
+                                            icon="fa-external-link"
+                                            title="Abrir producto"
+                                            invisible="not match_tmpl_id or es_este_producto"
+                                        />
+                                        <field name="fecha_consulta" optional="hide" />
+                                    </list>
+                                </field>
+                            </group>
+                        </page>
+                        <page string="Referencia" name="andel_op53">
+                            <p class="text-muted">Operación 53 (GetArticlesXRef): todos los artículos de cualquier marca con esa referencia (equivalencias).</p>
+                            <group>
+                                <field name="andel_q53_refer" string="Referencia" />
+                            </group>
+                            <div class="mb-3">
+                                <button
+                                    name="action_andel_query_53"
+                                    type="object"
+                                    string="Consultar en Andel"
+                                    icon="fa-search"
+                                    class="btn-primary"
+                                    context="{'andel_refer': andel_q53_refer}"
+                                />
+                            </div>
+                            <group>
+                                <field name="andel_result_53_ids" nolabel="1" colspan="2">
+                                    <list create="0" delete="0" decoration-bf="es_este_producto">
+                                        <field name="es_este_producto" column_invisible="1" />
+                                        <field name="cod_interno" />
+                                        <field name="ref_andel" />
+                                        <field name="ref_prov" />
+                                        <field name="descripcion" />
+                                        <field name="marca" />
+                                        <field name="prov_pref" optional="hide" />
+                                        <field name="stock_sev" optional="show" />
+                                        <field name="stock_mlg" optional="show" />
+                                        <field name="stock_mad" optional="show" />
+                                        <field name="stock_bcn" optional="show" />
+                                        <field name="stock_total" />
+                                        <field name="precio" optional="hide" />
+                                        <field name="descuento" optional="hide" />
+                                        <field name="precio_neto" optional="hide" />
+                                        <field name="match_tmpl_id" />
+                                        <button
+                                            name="action_open_product"
+                                            type="object"
+                                            icon="fa-external-link"
+                                            title="Abrir producto"
+                                            invisible="not match_tmpl_id or es_este_producto"
+                                        />
+                                        <field name="fecha_consulta" optional="hide" />
+                                    </list>
+                                </field>
+                            </group>
+                        </page>
+                        <page string="TecDoc" name="andel_op54">
+                            <p class="text-muted">Operación 54 (GetArticleXTecdoc): artículo por número de proveedor en TecDoc y referencia.</p>
+                            <group>
+                                <field name="andel_q54_num_prov" />
+                                <field name="andel_q54_refer" string="Referencia" />
+                            </group>
+                            <div class="mb-3">
+                                <button
+                                    name="action_andel_query_54"
+                                    type="object"
+                                    string="Consultar en Andel"
+                                    icon="fa-search"
+                                    class="btn-primary"
+                                    context="{'andel_num_prov': andel_q54_num_prov, 'andel_refer': andel_q54_refer}"
+                                />
+                            </div>
+                            <group>
+                                <field name="andel_result_54_ids" nolabel="1" colspan="2">
+                                    <list create="0" delete="0" decoration-bf="es_este_producto">
+                                        <field name="es_este_producto" column_invisible="1" />
+                                        <field name="cod_interno" />
+                                        <field name="ref_andel" />
+                                        <field name="ref_prov" />
+                                        <field name="descripcion" />
+                                        <field name="marca" />
+                                        <field name="prov_pref" optional="hide" />
+                                        <field name="stock_sev" optional="show" />
+                                        <field name="stock_mlg" optional="show" />
+                                        <field name="stock_mad" optional="show" />
+                                        <field name="stock_bcn" optional="show" />
+                                        <field name="stock_total" />
+                                        <field name="precio" optional="hide" />
+                                        <field name="descuento" optional="hide" />
+                                        <field name="precio_neto" optional="hide" />
+                                        <field name="match_tmpl_id" />
+                                        <button
+                                            name="action_open_product"
+                                            type="object"
+                                            icon="fa-external-link"
+                                            title="Abrir producto"
+                                            invisible="not match_tmpl_id or es_este_producto"
+                                        />
+                                        <field name="fecha_consulta" optional="hide" />
+                                    </list>
+                                </field>
+                            </group>
+                        </page>
+                        <page string="Marcas y familias" name="andel_op55">
+                            <p class="text-muted">Operación 55 (GetMarcasYFamilias): estructura de marcas y familias de Andel. Los filtros son opcionales; en negrita, la familia del producto.</p>
+                            <group>
+                                <field name="andel_q55_marca" string="Marca" />
+                                <field name="andel_q55_fam1" string="Familia 1" />
+                                <field name="andel_q55_fam2" string="Familia 2" />
+                            </group>
+                            <div class="mb-3">
+                                <button
+                                    name="action_andel_query_55"
+                                    type="object"
+                                    string="Consultar en Andel"
+                                    icon="fa-search"
+                                    class="btn-primary"
+                                    context="{'andel_marca': andel_q55_marca, 'andel_fam1': andel_q55_fam1, 'andel_fam2': andel_q55_fam2}"
+                                />
+                            </div>
+                            <group>
+                                <field name="andel_family_ids" nolabel="1" colspan="2">
+                                    <list create="0" delete="0" decoration-bf="es_familia_producto">
+                                        <field name="es_familia_producto" column_invisible="1" />
+                                        <field name="marca" />
+                                        <field name="codigo" />
+                                        <field name="fam1" optional="hide" />
+                                        <field name="fam1_desc" />
+                                        <field name="fam2" optional="hide" />
+                                        <field name="fam2_desc" />
+                                        <field name="fam3" optional="hide" />
+                                        <field name="fam3_desc" />
+                                        <field name="fam4" optional="hide" />
+                                        <field name="fam4_desc" />
+                                    </list>
+                                </field>
+                            </group>
+                        </page>
+                        <page string="Tarifas" name="andel_op60">
+                            <p class="text-muted">Operación 60 (GetTarifas): precio del producto en las tarifas de Andel. Sin nº de tarifa se revisan las de la familia del producto (como mucho 5).</p>
+                            <group>
+                                <field name="andel_q60_tarifa" />
+                            </group>
+                            <div class="mb-3">
+                                <button
+                                    name="action_andel_query_60"
+                                    type="object"
+                                    string="Buscar en tarifas"
+                                    icon="fa-search"
+                                    class="btn-primary"
+                                    context="{'andel_tarifa': andel_q60_tarifa}"
+                                />
+                            </div>
+                            <group>
+                                <field name="andel_tariff_ids" nolabel="1" colspan="2">
+                                    <list create="0" delete="0">
+                                        <field name="id_tarifa" />
+                                        <field name="tarifa" />
+                                        <field name="fecha_vigor" />
+                                        <field name="precio" />
+                                        <field name="descuento" />
+                                        <field name="precio_neto" class="fw-bold" />
+                                        <field name="precio_anterior" optional="show" />
+                                        <field name="descuento_anterior" optional="show" />
+                                        <field name="estado" optional="show" />
+                                        <field name="lote" optional="hide" />
+                                        <field name="ean13" optional="hide" />
+                                        <field name="ref_prov" optional="hide" />
+                                        <field name="ref_andel" optional="hide" />
+                                        <field name="marca" optional="hide" />
+                                        <field name="familia1" optional="hide" />
+                                        <field name="familia2" optional="hide" />
+                                        <field name="familia3" optional="hide" />
+                                        <field name="familia4" optional="hide" />
+                                        <field name="litros_sigaus" optional="hide" />
+                                        <field name="ref_casco" optional="hide" />
+                                        <field name="neto_casco" optional="hide" />
+                                        <field name="sustituye_a" optional="show" />
+                                        <field name="sustituido_por" optional="show" />
+                                        <field name="fecha_consulta" optional="hide" />
+                                    </list>
+                                </field>
+                            </group>
+                        </page>
+                    </notebook>
                 </page>
             </xpath>
         </field>

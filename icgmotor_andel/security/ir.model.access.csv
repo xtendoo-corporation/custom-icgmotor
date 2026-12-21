@@ -2,3 +2,9 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_andel_api_log_system,andel.api.log system,model_andel_api_log,base.group_system,1,0,0,1
 access_andel_article_search_user,andel.article.search purchase user,model_andel_article_search,purchase.group_purchase_user,1,1,1,1
 access_andel_article_search_line_user,andel.article.search.line purchase user,model_andel_article_search_line,purchase.group_purchase_user,1,1,1,1
+access_andel_product_article_user,andel.product.article purchase user,model_andel_product_article,purchase.group_purchase_user,1,0,0,0
+access_andel_product_family_user,andel.product.family purchase user,model_andel_product_family,purchase.group_purchase_user,1,0,0,0
+access_andel_product_tariff_user,andel.product.tariff purchase user,model_andel_product_tariff,purchase.group_purchase_user,1,0,0,0
+access_andel_product_article_system,andel.product.article system,model_andel_product_article,base.group_system,1,1,1,1
+access_andel_product_family_system,andel.product.family system,model_andel_product_family,base.group_system,1,1,1,1
+access_andel_product_tariff_system,andel.product.tariff system,model_andel_product_tariff,base.group_system,1,1,1,1
