@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_icgmotor_price_check_user,icgmotor.price.check stock user,model_icgmotor_price_check,stock.group_stock_user,1,1,1,1
+access_icgmotor_price_check_line_user,icgmotor.price.check.line stock user,model_icgmotor_price_check_line,stock.group_stock_user,1,1,1,1
+access_icgmotor_price_check_price_user,icgmotor.price.check.price stock user,model_icgmotor_price_check_price,stock.group_stock_user,1,1,1,1

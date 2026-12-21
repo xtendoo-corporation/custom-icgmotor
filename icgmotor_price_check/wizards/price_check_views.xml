@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="icgmotor_price_check_view_form" model="ir.ui.view">
+        <field name="name">icgmotor.price.check.form</field>
+        <field name="model">icgmotor.price.check</field>
+        <field name="arch" type="xml">
+            <form string="Consulta de precios y cruces">
+                <field name="state" invisible="1" />
+                <group>
+                    <group>
+                        <field name="partner_id" readonly="state == 'done'" options="{'no_create': True}" />
+                        <field name="product_tmpl_id" readonly="state == 'done'" options="{'no_create': True}" />
+                    </group>
+                    <group invisible="state != 'done'">
+                        <field name="pricelist_id" />
+                        <field name="cruces" />
+                    </group>
+                </group>
+                <div class="alert alert-warning" role="alert" invisible="not andel_message">
+                    <field name="andel_message" nolabel="1" />
+                </div>
+                <group invisible="state != 'done'">
+                    <group string="Precio">
+                        <field name="main_list_price" />
+                        <field name="main_precio_cliente" class="fw-bold" />
+                    </group>
+                    <group string="Stock">
+                        <field name="main_qty_available" />
+                        <field name="main_free_qty" />
+                        <field name="main_andel_stock_total" />
+                    </group>
+                </group>
+                <notebook invisible="state != 'done'">
+                    <page string="Artículo y cruces" name="lines">
+                        <field name="line_ids" nolabel="1">
+                            <list create="0" delete="0" decoration-bf="es_principal" decoration-info="es_principal">
+                                <field name="es_principal" column_invisible="1" />
+                                <field name="product_tmpl_id" column_invisible="1" />
+                                <field name="default_code" />
+                                <field name="name" />
+                                <field name="marca" optional="show" />
+                                <field name="list_price" />
+                                <field name="precio_cliente" class="fw-bold" />
+                                <field name="precio_1" optional="show" />
+                                <field name="precio_2" optional="show" />
+                                <field name="precio_3" optional="show" />
+                                <field name="precio_4" optional="show" />
+                                <field name="precio_5" optional="show" />
+                                <field name="precio_6" optional="show" />
+                                <field name="precio_7" optional="show" />
+                                <field name="precio_8" optional="show" />
+                                <field name="qty_available" optional="hide" />
+                                <field name="free_qty" />
+                                <field name="andel_stock_sev" optional="show" />
+                                <field name="andel_stock_mlg" optional="show" />
+                                <field name="andel_stock_mad" optional="show" />
+                                <field name="andel_stock_bcn" optional="show" />
+                                <field name="andel_stock_total" class="fw-bold" />
+                                <field name="andel_estado" optional="hide" />
+                                <field name="andel_fecha_consulta" optional="hide" />
+                                <button
+                                    name="action_open_product"
+                                    type="object"
+                                    icon="fa-external-link"
+                                    title="Abrir producto"
+                                />
+                            </list>
+                        </field>
+                    </page>
+                    <page string="Precios por tarifa" name="prices">
+                        <field name="price_ids" nolabel="1">
+                            <list create="0" delete="0" decoration-bf="es_tarifa_cliente" decoration-info="es_principal">
+                                <field name="es_principal" column_invisible="1" />
+                                <field name="es_tarifa_cliente" column_invisible="1" />
+                                <field name="default_code" />
+                                <field name="product_tmpl_id" />
+                                <field name="pricelist_id" />
+                                <field name="precio" />
+                            </list>
+                        </field>
+                    </page>
+                </notebook>
+                <footer>
+                    <button
+                        name="action_run"
+                        type="object"
+                        string="Consultar"
+                        class="btn-primary"
+                        invisible="state != 'draft'"
+                    />
+                    <button
+                        name="action_run"
+                        type="object"
+                        string="Actualizar"
+                        class="btn-primary"
+                        invisible="state != 'done'"
+                    />
+                    <button
+                        name="action_new"
+                        type="object"
+                        string="Nueva consulta"
+                        class="btn-secondary"
+                        invisible="state != 'done'"
+                    />
+                    <button string="Cerrar" class="btn-secondary" special="cancel" />
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_icgmotor_price_check" model="ir.actions.act_window">
+        <field name="name">Consulta de precios y cruces</field>
+        <field name="res_model">icgmotor.price.check</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem
+        id="menu_icgmotor_price_check"
+        name="Consulta de precios y cruces"
+        parent="stock.menu_stock_inventory_control"
+        action="action_icgmotor_price_check"
+        groups="stock.group_stock_user"
+        sequence="49"
+    />
+</odoo>
