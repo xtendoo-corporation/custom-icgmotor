@@ -394,3 +394,18 @@ class TestProductApi(HttpCase):
         status, data = self._call("POST", "/products", {"articulos": [
             {"referencia": "TBC-1", "codigo_barras": "8499999000035"}]})
         self.assertEqual(data["resultados"][0]["resultado"], "sin_cambios", data)
+
+    def test_new_products_available_in_pos_by_default(self):
+        status, data = self._call("POST", "/products", {"articulos": [
+            {"referencia": "TPV-1", "nombre": "Sin indicar"},
+            {"referencia": "TPV-2", "nombre": "No TPV", "disponible_tpv": False},
+        ]})
+        self.assertTrue(data["success"], data)
+        self.assertTrue(self._product("TPV-1").available_in_pos)
+        self.assertFalse(self._product("TPV-2").available_in_pos)
+        # Al actualizar sin la clave no se toca lo que ya tenga.
+        self._product("TPV-1").available_in_pos = False
+        status, data = self._call("POST", "/products", {"articulos": [
+            {"referencia": "TPV-1", "nombre": "Sin indicar"}]})
+        self.assertEqual(data["resultados"][0]["resultado"], "sin_cambios", data)
+        self.assertFalse(self._product("TPV-1").available_in_pos)

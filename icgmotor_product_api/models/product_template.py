@@ -160,6 +160,9 @@ class ProductTemplate(models.Model):
         changes = compute_changes(product, vals)
         if not product:
             changes["default_code"] = reference
+            # Los artículos nuevos se venden en el TPV salvo que GESTOOL diga
+            # lo contrario (así el TPV también puede sugerir sus cruces).
+            changes.setdefault("available_in_pos", True)
             product, outcome = self.create(changes), "creado"
         elif changes:
             product.write(changes)

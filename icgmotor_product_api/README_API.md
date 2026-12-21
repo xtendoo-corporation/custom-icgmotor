@@ -166,7 +166,7 @@ el código en lugar de crear otra.
 | `activo`              | true/false    | `! lObs`   | `false` archiva el artículo (equivalente a darlo de baja). `true` lo reactiva. |
 | `disponible_venta`    | true/false    | –          | Puede venderse. |
 | `disponible_compra`   | true/false    | –          | Puede comprarse. |
-| `disponible_tpv`      | true/false    | –          | Aparece en el TPV. |
+| `disponible_tpv`      | true/false    | –          | Aparece en el TPV. Si no se envía, los artículos nuevos se crean disponibles en el TPV. |
 
 No se envían (por ahora): `cDesTik`, `pVenta2`…`pVenta6`, `cImagen`, datos de
 caja y palet, campos SEO. `LASTCHG`, `dFecChg` y `cTimChg` sirven en GESTOOL
