@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="icgmotor_cross_import_view_form" model="ir.ui.view">
+        <field name="name">icgmotor.cross.import.form</field>
+        <field name="model">icgmotor.cross.import</field>
+        <field name="arch" type="xml">
+            <form string="Importador de cruces">
+                <field name="state" invisible="1" />
+                <div class="alert alert-info" role="alert" invisible="state != 'draft'">
+                    Excel de equivalencias de Andel: un bloque de columnas
+                    <b>COD.INT, REF.PROV, REF.ANDEL, FAMILIA</b> por marca, con el
+                    nombre de la marca encima, y una fila por artículo. Todos los
+                    productos de una fila quedan como <b>productos opcionales</b>
+                    unos de otros (de venta y del TPV). El código interno es la
+                    referencia interna del producto. No se quita ningún producto
+                    opcional que ya exista.
+                </div>
+                <div class="alert alert-warning" role="alert" invisible="state != 'checked'">
+                    Comprobación: todavía no se ha modificado ningún producto.
+                    Pulsa <b>Importar</b> para añadir los cruces.
+                </div>
+                <div class="alert alert-success" role="alert" invisible="state != 'done'">
+                    Importación terminada.
+                </div>
+                <group invisible="state != 'draft'">
+                    <field name="file" filename="filename" />
+                    <field name="filename" invisible="1" />
+                </group>
+                <notebook invisible="state == 'draft'">
+                    <page string="Resumen" name="resumen">
+                        <group>
+                            <group string="Fichero">
+                                <field name="filename" string="Fichero" />
+                                <field name="filas" />
+                                <field name="codigos" />
+                                <field name="codigos_en_odoo" />
+                                <field name="codigos_no_encontrados" />
+                            </group>
+                            <group string="Cruces">
+                                <field name="grupos" />
+                                <field name="productos" />
+                                <field name="relaciones" />
+                                <field name="nuevas_venta" class="fw-bold" />
+                                <field name="nuevas_tpv" class="fw-bold" />
+                            </group>
+                        </group>
+                        <group>
+                            <field name="marcas" />
+                        </group>
+                    </page>
+                    <page string="Códigos no encontrados" name="missing">
+                        <field name="missing_ids">
+                            <list create="0" delete="0">
+                                <field name="fila" />
+                                <field name="marca" />
+                                <field name="codigo" />
+                                <field name="ref_prov" />
+                                <field name="familia" />
+                            </list>
+                        </field>
+                    </page>
+                </notebook>
+                <footer>
+                    <button
+                        name="action_check"
+                        type="object"
+                        string="Comprobar"
+                        class="btn-secondary"
+                        invisible="state != 'draft'"
+                    />
+                    <button
+                        name="action_import"
+                        type="object"
+                        string="Importar"
+                        class="btn-primary"
+                        invisible="state == 'done'"
+                        confirm="Se añadirán los cruces como productos opcionales de venta y del TPV. ¿Continuar?"
+                    />
+                    <button string="Cerrar" class="btn-secondary" special="cancel" />
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_icgmotor_cross_import" model="ir.actions.act_window">
+        <field name="name">Importador de cruces</field>
+        <field name="res_model">icgmotor.cross.import</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem
+        id="menu_icgmotor_cross_import"
+        name="Importador de cruces"
+        parent="stock.menu_stock_inventory_control"
+        action="action_icgmotor_cross_import"
+        groups="stock.group_stock_manager"
+        sequence="50"
+    />
+</odoo>

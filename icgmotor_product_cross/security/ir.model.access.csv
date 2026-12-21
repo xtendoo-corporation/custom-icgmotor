@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_icgmotor_cross_import_manager,icgmotor.cross.import stock manager,model_icgmotor_cross_import,stock.group_stock_manager,1,1,1,1
+access_icgmotor_cross_import_missing_manager,icgmotor.cross.import.missing stock manager,model_icgmotor_cross_import_missing,stock.group_stock_manager,1,1,1,1
