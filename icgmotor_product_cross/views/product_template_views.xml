@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <!-- Productos opcionales (cruces) como rejilla a todo el ancho, en lugar
+         de etiquetas: con muchos cruces las etiquetas no se pueden leer. -->
+    <record id="product_template_form_view_sale_cross_list" model="ir.ui.view">
+        <field name="name">product.template.form.sale.cross.list</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="sale.product_template_view_form" />
+        <field name="arch" type="xml">
+            <field name="optional_product_ids" position="replace" />
+            <!-- Sin los opcionales solo queda en el grupo la unidad de venta,
+                 que solo ven quienes usan unidades de medida. (Si se instala
+                 website_sale, sus accesorios/alternativos van en este grupo.) -->
+            <group name="upsell" position="attributes">
+                <attribute name="groups">uom.group_uom</attribute>
+            </group>
+            <xpath expr="//page[@name='sales']/group[@name='sale']" position="after">
+                <group name="cross_sell" string="Ventas adicionales y cruzadas">
+                    <field
+                        name="optional_product_ids"
+                        nolabel="1"
+                        colspan="2"
+                        domain="[('id', '!=', id), '|', ('company_id', '=', company_id), ('company_id', '=', False)]"
+                        context="{'search_product_product': True}"
+                    >
+                        <list>
+                            <field name="default_code" />
+                            <field name="name" />
+                            <field name="categ_id" optional="show" />
+                            <field name="barcode" optional="hide" />
+                            <field name="list_price" optional="show" />
+                            <field name="standard_price" optional="hide" />
+                            <field name="qty_available" optional="show" />
+                            <field name="uom_id" optional="hide" />
+                        </list>
+                    </field>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_template_form_view_pos_cross_list" model="ir.ui.view">
+        <field name="name">product.template.form.pos.cross.list</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="point_of_sale.product_template_form_view" />
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='upsell_pos']/.." position="after">
+                <group
+                    name="cross_sell_pos"
+                    string="Ventas adicionales y cruzadas"
+                    groups="point_of_sale.group_pos_user"
+                >
+                    <field
+                        name="pos_optional_product_ids"
+                        nolabel="1"
+                        colspan="2"
+                        domain="[('id', '!=', id)]"
+                    >
+                        <list>
+                            <field name="default_code" />
+                            <field name="name" />
+                            <field name="categ_id" optional="show" />
+                            <field name="barcode" optional="hide" />
+                            <field name="list_price" optional="show" />
+                            <field name="standard_price" optional="hide" />
+                            <field name="qty_available" optional="show" />
+                            <field name="available_in_pos" optional="show" />
+                        </list>
+                    </field>
+                </group>
+            </xpath>
+            <group name="upsell_pos" position="replace" />
+        </field>
+    </record>
+</odoo>

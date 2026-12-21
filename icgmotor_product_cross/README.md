@@ -42,3 +42,16 @@ marcas, y en cualquier orden.
 Los cruces se graban directamente en las tablas de la relación, sin pasar por la
 escritura del producto. Así son miles de filas en unos segundos y no se bloquean
 los productos que GESTOOL está actualizando a la vez.
+
+## Ficha del producto
+
+Los productos opcionales se muestran como una **rejilla a todo el ancho**, en
+lugar de etiquetas, en:
+
+* la pestaña *Ventas*, sección *Ventas adicionales y cruzadas*;
+* la pestaña *Punto de venta*, sección *Ventas adicionales y cruzadas*.
+
+Las columnas son referencia interna, nombre, categoría, precio de venta y stock
+disponible. Código de barras, coste y unidad se pueden activar desde el menú de
+columnas opcionales. *Agregar una línea* abre el buscador de productos, y la
+papelera de cada fila quita el cruce sin borrar el producto.

@@ -110,3 +110,11 @@ class TestProductCrossImport(TransactionCase):
         )
         with self.assertRaisesRegex(UserError, "no es un Excel"):
             wizard.action_check()
+
+    def test_product_form_shows_crosses_as_list(self):
+        arch = self.env["product.template"].get_views([(False, "form")])["views"]["form"]["arch"]
+        for fname in ("optional_product_ids", "pos_optional_product_ids"):
+            self.assertIn(f'name="{fname}"', arch)
+            self.assertNotIn(f'name="{fname}" widget="many2many_tags"', arch)
+        self.assertIn('name="cross_sell"', arch)
+        self.assertIn('name="cross_sell_pos"', arch)
