@@ -53,6 +53,10 @@ class ProductTemplate(models.Model):
     # artículo por referencia en la plantilla: sin índice, con ~1 millón de
     # productos, cada búsqueda tardaba ~0,8 s (~90 s por lote de 100).
     default_code = fields.Char(index=True)
+    # point_of_sale calcula la secuencia de cada producto nuevo con
+    # SELECT MAX(pos_sequence): sin índice recorre toda la tabla (~0,6 s por
+    # cada artículo que crea GESTOOL).
+    pos_sequence = fields.Integer(index=True)
 
     # -------------------------------------------------------------------------
     # API
