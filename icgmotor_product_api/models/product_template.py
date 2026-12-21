@@ -49,6 +49,11 @@ DEFAULT_DIMENSION_UOM = "cm"
 class ProductTemplate(models.Model):
     _inherit = "product.template"
 
+    # Odoo solo indexa la referencia en las variantes. La API busca cada
+    # artículo por referencia en la plantilla: sin índice, con ~1 millón de
+    # productos, cada búsqueda tardaba ~0,8 s (~90 s por lote de 100).
+    default_code = fields.Char(index=True)
+
     # -------------------------------------------------------------------------
     # API
     # -------------------------------------------------------------------------
