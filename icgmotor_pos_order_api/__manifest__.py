@@ -6,7 +6,7 @@
         "ya cobradas en un programa externo (GESTOOL), con pagos, albarán y "
         "factura simplificada."
     ),
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Sales/Point of Sale",
     "author": "Xtendoo",
     "website": "https://www.xtendoo.es",
@@ -18,6 +18,7 @@
         "views/res_users_views.xml",
         "views/pos_config_views.xml",
         "views/pos_order_views.xml",
+        "views/pos_session_views.xml",
     ],
     "installable": True,
     "application": False,

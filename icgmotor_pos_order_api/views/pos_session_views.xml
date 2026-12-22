@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="view_pos_session_search" model="ir.ui.view">
+        <field name="name">pos.session.search - icgmotor_pos_order_api</field>
+        <field name="model">pos.session</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_session_search" />
+        <field name="arch" type="xml">
+            <filter name="open_sessions" position="after">
+                <filter
+                    name="filter_icgmotor_gestool"
+                    string="Sesiones GESTOOL (000)"
+                    domain="[('icgmotor_gestool', '=', True)]"
+                />
+            </filter>
+        </field>
+    </record>
+</odoo>

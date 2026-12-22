@@ -1,7 +1,7 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0)
 """Endpoints de pedidos de TPV para el programa externo.
 
-GET  /api/icgmotor/v1/pos/session        -> estado de la sesión del TPV
+GET  /api/icgmotor/v1/pos/session        -> estado de la sesión 000 del TPV
 POST /api/icgmotor/v1/pos/orders         -> registrar tickets  {"pedidos": [...]}
 GET  /api/icgmotor/v1/pos/orders         -> consultar tickets registrados
 POST /api/icgmotor/v1/pos/orders/status  -> qué referencias existen {"referencias": [...]}
@@ -49,17 +49,31 @@ class IcgmotorPosOrderApiController(IcgmotorApiMixin, http.Controller):
         return self._api_call(self._handle_session)
 
     def _handle_session(self, token, payload):
-        config = self._get_pos_config(token)
-        session = self._get_open_session(config)
+        name = request.httprequest.args.get("punto_venta")
+        try:
+            config = (
+                request.env["pos.config"]._icgmotor_find_by_name(name)
+                if name
+                else self._get_pos_config(token)
+            )
+        except UserError as e:
+            raise ApiError("POS_NOT_FOUND", str(e.args[0]), 404) from e
+        session = request.env["pos.session"]._icgmotor_find_gestool_session(config)
+        orders = session.order_ids
         return {
             "success": True,
-            "code": "SESSION_OPEN" if session else "SESSION_NOT_OPEN",
-            "message": "Sesión abierta." if session else "No hay ninguna sesión abierta.",
-            "tpv": config.name,
+            "code": "SESSION_OPEN" if session else "SESSION_NOT_CREATED",
+            "message": (
+                "Sesión 000 abierta."
+                if session
+                else "Aún no hay sesión 000: se creará con el primer ticket."
+            ),
+            "punto_venta": config.name,
             "sesion_abierta": bool(session),
-            "sesion": session.name if session else None,
+            "sesion": session.name or None,
             "abierta_desde": fields.Datetime.to_string(session.start_at) if session else None,
-            "responsable": session.user_id.name if session else None,
+            "tickets": len(orders),
+            "importe_total": sum(orders.mapped("amount_total")),
         }
 
     # -------------------------------------------------------------------------
@@ -72,16 +86,8 @@ class IcgmotorPosOrderApiController(IcgmotorApiMixin, http.Controller):
 
     def _handle_orders_post(self, token, payload):
         items = self._get_batch(payload, "pedidos", MAX_ORDERS)
-        config = self._get_pos_config(token)
-        session = self._get_open_session(config)
-        if not session:
-            raise ApiError(
-                "SESSION_NOT_OPEN",
-                f"No hay ninguna sesión abierta en el TPV '{config.name}'. "
-                "Reintenta cuando se abra la caja.",
-                409,
-            )
         Order = request.env["pos.order"]
+        sessions = {}  # nombre de TPV enviado (o None) -> sesión 000
         results = []
         counters = {"creado": 0, "duplicado": 0, "error": 0, "avisos": 0}
         for index, item in enumerate(items):
@@ -90,6 +96,8 @@ class IcgmotorPosOrderApiController(IcgmotorApiMixin, http.Controller):
             try:
                 if not isinstance(item, dict):
                     raise UserError("Cada pedido debe ser un objeto JSON.")
+                session = self._get_gestool_session(token, item, sessions)
+                result.update(punto_venta=session.config_id.name, sesion=session.name)
                 with request.env.cr.savepoint():
                     order, outcome, warnings = Order._icgmotor_api_create(item, session)
                 result.update(
@@ -127,7 +135,6 @@ class IcgmotorPosOrderApiController(IcgmotorApiMixin, http.Controller):
                 if not errors
                 else f"{errors} de {len(items)} pedidos con error."
             ),
-            "sesion": session.name,
             "total": len(items),
             "creados": counters["creado"],
             "duplicados": counters["duplicado"],
@@ -152,6 +159,12 @@ class IcgmotorPosOrderApiController(IcgmotorApiMixin, http.Controller):
             domain = [("icgmotor_external_ref", "=", args["referencia_externa"])]
         if args.get("fecha"):
             domain += self._day_domain(args["fecha"])
+        if args.get("punto_venta"):
+            try:
+                config = request.env["pos.config"]._icgmotor_find_by_name(args["punto_venta"])
+            except UserError as e:
+                raise ApiError("POS_NOT_FOUND", str(e.args[0]), 404) from e
+            domain.append(("config_id", "=", config.id))
         Order = request.env["pos.order"]
         total = Order.search_count(domain)
         orders = Order.search(domain, order="date_order, id", limit=limit, offset=offset)
@@ -197,12 +210,25 @@ class IcgmotorPosOrderApiController(IcgmotorApiMixin, http.Controller):
             raise ApiError("POS_NOT_CONFIGURED", str(e.args[0]), 400) from e
 
     @staticmethod
-    def _get_open_session(config):
-        return request.env["pos.session"].search(
-            [("config_id", "=", config.id), ("state", "=", "opened")],
-            order="id desc",
-            limit=1,
-        )
+    def _get_gestool_session(token, item, cache):
+        """Sesión 000 del TPV del ticket (``punto_venta``), creándola si hace falta.
+
+        Sin ``punto_venta`` se usa el TPV del usuario del token. Los errores
+        se lanzan como ``UserError`` para que solo fallen los tickets afectados.
+        """
+        name = item.get("punto_venta")
+        name = str(name).strip() if name not in (None, "") else None
+        key = name.casefold() if name else None
+        if key not in cache:
+            if name:
+                config = request.env["pos.config"]._icgmotor_find_by_name(name)
+            else:
+                config = token.sudo()._icgmotor_get_pos_config().with_env(request.env)
+            # Savepoint propio: si falla, no arrastra al resto del lote, y si
+            # luego falla el ticket la sesión creada se conserva.
+            with request.env.cr.savepoint():
+                cache[key] = request.env["pos.session"]._icgmotor_get_gestool_session(config)
+        return cache[key]
 
     @staticmethod
     def _day_domain(value):

@@ -1,7 +1,8 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0)
 """Registro en el TPV de Odoo de ventas ya cobradas en un programa externo.
 
-Cada pedido se crea en la sesión abierta del TPV, se paga con los pagos
+Cada pedido se crea en la sesión 000 del TPV (ver ``pos_session.py``), se
+paga con los pagos
 recibidos, genera su albarán (salida de stock) y siempre su factura:
 simplificada (contacto «Simplified invoice partner» de l10n_es) si no llega
 cliente, o a nombre del cliente si llega.
@@ -344,6 +345,27 @@ class PosOrder(models.Model):
             "is_change": is_change,
         }
 
+    @api.model
+    def _get_valid_session(self, order):
+        """Los pedidos del TPV de una sesión ya cerrada nunca van a la 000."""
+        session = super()._get_valid_session(order)
+        if not session.icgmotor_gestool:
+            return session
+        other = self.env["pos.session"].search(
+            [
+                ("state", "=", "opened"),
+                ("config_id", "=", session.config_id.id),
+                ("icgmotor_gestool", "=", False),
+            ],
+            limit=1,
+        )
+        if other:
+            return other
+        raise UserError(
+            "No hay ninguna sesión abierta para registrar el pedido. Abre una "
+            "sesión nueva del TPV."
+        )
+
     # -------------------------------------------------------------------------
     # Factura (diario GESTOOL)
     # -------------------------------------------------------------------------
@@ -378,5 +400,6 @@ class PosOrder(models.Model):
             "factura_simplificada": bool(self.account_move.l10n_es_is_simplified)
             if self.account_move
             else None,
+            "punto_venta": self.config_id.name,
             "sesion": self.session_id.name,
         }

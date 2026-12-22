@@ -1,6 +1,7 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0)
 import json
 
+from odoo.exceptions import UserError
 from odoo.tests import HttpCase, new_test_user, tagged
 
 PREFIX = "/api/icgmotor/v1"
@@ -112,21 +113,121 @@ class TestPosOrderApi(HttpCase):
             **extra,
         }
 
-    def test_no_open_session(self):
-        status, data = self._call("POST", "/pos/orders", {"pedidos": [self._ticket("TK-0")]})
-        self.assertEqual((status, data["code"]), (409, "SESSION_NOT_OPEN"), data)
+    def test_gestool_session_000(self):
+        """Sin caja abierta: la API crea y reutiliza la sesión 000 del TPV."""
+        Session = self.env["pos.session"]
         status, data = self._call("GET", "/pos/session")
+        self.assertEqual((status, data["code"]), (200, "SESSION_NOT_CREATED"), data)
         self.assertFalse(data["sesion_abierta"])
+        # El cajero tiene su caja abierta; los tickets de la API no van a ella.
+        cashier = self._open_session()
+
+        status, data = self._call("POST", "/pos/orders", {"pedidos": [self._ticket("TK-0")]})
+        self.assertTrue(data["success"], data)
+        result = data["resultados"][0]
+        self.assertEqual(
+            (result["punto_venta"], result["sesion"]), ("TEST TPV API", "TEST TPV API/000")
+        )
+        session = self._order("TK-0").session_id
+        self.assertRecordValues(
+            session,
+            [
+                {
+                    "name": "TEST TPV API/000",
+                    "state": "opened",
+                    "rescue": True,
+                    "icgmotor_gestool": True,
+                    "config_id": self.config.id,
+                }
+            ],
+        )
+        # La 000 no cuenta como sesión del cajero (ni choca con la suya).
+        self.assertEqual(self.config.current_session_id, cashier)
+
+        # Los siguientes tickets van a la misma sesión 000, no a la del cajero.
+        self._call("POST", "/pos/orders", {"pedidos": [self._ticket("TK-0B")]})
+        self.assertEqual(self._order("TK-0B").session_id, session)
+        self.assertEqual(Session.search_count([("icgmotor_gestool", "=", True)]), 1)
+
+        status, data = self._call("GET", "/pos/session")
+        self.assertEqual(data["code"], "SESSION_OPEN", data)
+        self.assertEqual((data["sesion"], data["tickets"]), ("TEST TPV API/000", 2))
+        self.assertAlmostEqual(data["importe_total"], 66.40)
+
+        # Un pedido del TPV de una sesión ya cerrada nunca cae en la 000
+        # (Odoo cogería la sesión abierta más reciente, que es la 000).
+        closed = Session.create(
+            {
+                "config_id": self.config.id,
+                "name": "TEST cerrada",
+                "state": "closed",
+                "start_at": "2026-12-01 08:00:00",
+            }
+        )
+        offline = {"session_id": closed.id, "uuid": "x", "amount_total": 0}
+        Order = self.env["pos.order"]
+        self.assertEqual(Order._get_valid_session(offline), cashier)
+        cashier.action_pos_session_closing_control()
+        self.assertEqual(cashier.state, "closed")
+        with self.assertRaises(UserError):
+            Order._get_valid_session(offline)
+
+        # Cierre manual de la 000: se contabiliza sin descuadre de caja y el
+        # siguiente ticket abre otra sesión 000.
+        session.action_pos_session_closing_control()
+        self.assertEqual(session.state, "closed")
+        self.assertTrue(session.move_id)
+        self.assertFalse(session.cash_register_difference)
+        self._call("POST", "/pos/orders", {"pedidos": [self._ticket("TK-0C")]})
+        new_session = self._order("TK-0C").session_id
+        self.assertNotEqual(new_session, session)
+        self.assertEqual(
+            (new_session.name, new_session.state), ("TEST TPV API/000", "opened")
+        )
+
+    def test_punto_venta_by_name(self):
+        config2 = self.env["pos.config"].create(
+            {
+                "name": "TEST TPV Taller",
+                "payment_method_ids": [(6, 0, (self.card | self.account).ids)],
+                "invoice_journal_id": self.config.invoice_journal_id.id,
+            }
+        )
+        pedidos = [
+            self._ticket(
+                "TK-P1",
+                punto_venta="test tpv taller",  # sin distinguir mayúsculas
+                pagos=[{"forma_pago": "tarjeta", "importe": 33.20}],
+            ),
+            self._ticket("TK-P2", punto_venta="TEST TPV API"),
+            self._ticket("TK-P3"),  # sin punto_venta: TPV del usuario
+            self._ticket("TK-P4", punto_venta="NO EXISTE"),
+        ]
+        status, data = self._call("POST", "/pos/orders", {"pedidos": pedidos})
+        self.assertEqual((data["creados"], data["errores"]), (3, 1), data)
+        self.assertEqual(self._order("TK-P1").session_id.name, "TEST TPV Taller/000")
+        self.assertEqual(self._order("TK-P1").config_id, config2)
+        self.assertEqual(self._order("TK-P2").session_id, self._order("TK-P3").session_id)
+        self.assertEqual(self._order("TK-P2").session_id.name, "TEST TPV API/000")
+        self.assertIn("NO EXISTE", data["resultados"][3]["mensaje"])
+        self.assertIn("TEST TPV Taller", data["resultados"][3]["mensaje"])
+
+        status, data = self._call("GET", "/pos/orders", params={"punto_venta": "TEST TPV Taller"})
+        self.assertEqual([p["referencia_externa"] for p in data["pedidos"]], ["TK-P1"])
+        self.assertEqual(data["pedidos"][0]["punto_venta"], "TEST TPV Taller")
+        status, data = self._call("GET", "/pos/session", params={"punto_venta": "TEST TPV Taller"})
+        self.assertEqual((data["sesion"], data["tickets"]), ("TEST TPV Taller/000", 1), data)
+        status, data = self._call("GET", "/pos/session", params={"punto_venta": "NO EXISTE"})
+        self.assertEqual((status, data["code"]), (404, "POS_NOT_FOUND"), data)
 
     def test_simplified_ticket(self):
-        session = self._open_session()
         status, data = self._call("POST", "/pos/orders", {"pedidos": [self._ticket("TK-1")]})
         self.assertEqual(status, 200, data)
         self.assertTrue(data["success"], data)
         self.assertEqual(data["creados"], 1)
         self.assertNotIn("avisos", data["resultados"][0], data)
         order = self._order("TK-1")
-        self.assertEqual(order.session_id, session)
+        self.assertEqual(order.session_id.name, "TEST TPV API/000")
         self.assertAlmostEqual(order.amount_total, 33.20)
         self.assertAlmostEqual(order.amount_paid, 33.20)
         self.assertIn(order.state, ("paid", "done"))
@@ -155,7 +256,6 @@ class TestPosOrderApi(HttpCase):
         self.assertIn("TK-1", [p["referencia_externa"] for p in data["pedidos"]])
 
     def test_customer_invoice_mixed_payment_and_change(self):
-        self._open_session()
         ticket = self._ticket(
             "TK-2",
             cliente="9990001",  # se encuentra como C9990001
@@ -174,7 +274,6 @@ class TestPosOrderApi(HttpCase):
         self.assertAlmostEqual(order.amount_return, 6.80)
 
     def test_unknown_customer_is_warning(self):
-        self._open_session()
         status, data = self._call(
             "POST", "/pos/orders", {"pedidos": [self._ticket("TK-3", cliente="NOEXISTE")]}
         )
@@ -185,7 +284,6 @@ class TestPosOrderApi(HttpCase):
         )
 
     def test_refund(self):
-        self._open_session()
         ticket = {
             "referencia_externa": "TK-DEV",
             "lineas": [{"referencia": "TPOS-001", "cantidad": -1, "precio": 12.10}],
@@ -198,7 +296,6 @@ class TestPosOrderApi(HttpCase):
         self.assertEqual(order.account_move.move_type, "out_refund")
 
     def test_errors_do_not_abort_batch(self):
-        self._open_session()
         pedidos = [
             self._ticket("TK-E1", lineas=[{"referencia": "NOEXISTE", "cantidad": 1, "precio": 1}]),
             self._ticket("TK-E2", pagos=[{"forma_pago": "efectivo", "importe": 5}]),
@@ -216,7 +313,6 @@ class TestPosOrderApi(HttpCase):
         self.assertFalse(self._order("TK-E1") | self._order("TK-E2"))
 
     def test_rounding_adjustment(self):
-        self._open_session()
         status, data = self._call(
             "POST",
             "/pos/orders",

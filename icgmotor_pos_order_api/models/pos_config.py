@@ -1,5 +1,6 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0)
 from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 GESTOOL_JOURNAL_CODE = "GEST"
 
@@ -18,6 +19,21 @@ class PosConfig(models.Model):
             "el diario de facturas del TPV."
         ),
     )
+
+    @api.model
+    def _icgmotor_find_by_name(self, name):
+        """TPV activo cuyo nombre coincide con ``name`` (sin distinguir mayúsculas)."""
+        wanted = (name or "").strip().casefold()
+        configs = self.search([]).filtered(lambda c: (c.name or "").strip().casefold() == wanted)
+        if len(configs) > 1:
+            raise UserError(f"Hay varios puntos de venta llamados '{name}'.")
+        if not configs:
+            names = ", ".join(f"'{n}'" for n in self.search([]).mapped("name"))
+            raise UserError(
+                f"No existe ningún punto de venta llamado '{name}' "
+                f"(puntos de venta: {names})."
+            )
+        return configs
 
     @api.model
     def _icgmotor_setup_gestool_journal(self):
