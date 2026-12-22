@@ -40,6 +40,11 @@ class TestPosOrderApi(HttpCase):
                 .id,
             }
         )
+        # Como el TPV de producción: sin tarifa y, si está el TPV convencional,
+        # en modo backend (exige cliente, tarifa y líneas en los pedidos).
+        cls.config.pricelist_id = False
+        if "pos_non_touch" in cls.config._fields:
+            cls.config.pos_non_touch = True
         # Como al instalar el módulo: crea/asigna el diario GESTOOL
         env["pos.config"]._icgmotor_setup_gestool_journal()
         cls.gestool_journal = cls.config.icgmotor_journal_id
@@ -238,6 +243,14 @@ class TestPosOrderApi(HttpCase):
         self.assertEqual(order.account_move.journal_id, self.gestool_journal)
         self.assertTrue(order.account_move.l10n_es_is_simplified)
         self.assertEqual(order.user_id, self.user)
+        # TPV sin tarifa: la tarifa por defecto (la primera)
+        self.assertEqual(
+            order.pricelist_id,
+            self.env["product.pricelist"].search(
+                [("company_id", "in", (self.company.id, False))], order="sequence, id", limit=1
+            ),
+        )
+        self.assertTrue(order.pricelist_id)
         # 11:30 en Madrid (invierno) = 10:30 UTC
         self.assertEqual(str(order.date_order), "2026-12-10 10:30:00")
 

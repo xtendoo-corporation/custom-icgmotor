@@ -99,6 +99,9 @@ class PosOrder(models.Model):
                 "date_order": self._icgmotor_parse_date(item),
                 "to_invoice": True,
                 "fiscal_position_id": fiscal_position.id,
+                # Solo informativa (los precios llegan de GESTOOL), pero el TPV
+                # convencional exige tarifa en todos los pedidos.
+                "pricelist_id": self._icgmotor_get_pricelist(config).id,
                 "lines": line_commands,
                 "amount_tax": 0.0,
                 "amount_total": 0.0,
@@ -130,6 +133,15 @@ class PosOrder(models.Model):
                     f"el enviado ({expected:.2f})."
                 )
         return order, "creado", warnings
+
+    @api.model
+    def _icgmotor_get_pricelist(self, config):
+        """Tarifa del TPV o, si no tiene, la tarifa por defecto (la primera)."""
+        return config.pricelist_id or self.env["product.pricelist"].search(
+            [("company_id", "in", (config.company_id.id, False))],
+            order="sequence, id",
+            limit=1,
+        )
 
     @api.model
     def _icgmotor_find_customer(self, item):
