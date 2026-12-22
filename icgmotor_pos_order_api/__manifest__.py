@@ -6,12 +6,19 @@
         "ya cobradas en un programa externo (GESTOOL), con pagos, albarán y "
         "factura simplificada."
     ),
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.1.1",
     "category": "Sales/Point of Sale",
     "author": "Xtendoo",
     "website": "https://www.xtendoo.es",
     "license": "LGPL-3",
-    "depends": ["icgmotor_api", "icgmotor_product_api", "point_of_sale", "l10n_es"],
+    "depends": [
+        "icgmotor_api",
+        "icgmotor_product_api",
+        "point_of_sale",
+        "l10n_es",
+        # Tras l10n_es_pos: el diario GESTOOL prevalece sobre el de simplificadas
+        "l10n_es_pos",
+    ],
     "data": [
         "data/gestool_journal.xml",
         "views/icgmotor_api_token_views.xml",

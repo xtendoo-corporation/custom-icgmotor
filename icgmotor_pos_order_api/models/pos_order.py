@@ -98,6 +98,8 @@ class PosOrder(models.Model):
                 "partner_id": invoice_partner.id,
                 "date_order": self._icgmotor_parse_date(item),
                 "to_invoice": True,
+                # l10n_es_pos decide con esta marca si la factura es simplificada
+                "is_l10n_es_simplified_invoice": not customer,
                 "fiscal_position_id": fiscal_position.id,
                 # Solo informativa (los precios llegan de GESTOOL), pero el TPV
                 # convencional exige tarifa en todos los pedidos.

@@ -45,6 +45,9 @@ class TestPosOrderApi(HttpCase):
         cls.config.pricelist_id = False
         if "pos_non_touch" in cls.config._fields:
             cls.config.pos_non_touch = True
+        # Como en producción: diario de simplificadas de l10n_es_pos (los
+        # tickets de GESTOOL deben ir igualmente al diario GESTOOL).
+        cls.config.l10n_es_simplified_invoice_journal_id = cls.config.invoice_journal_id
         # Como al instalar el módulo: crea/asigna el diario GESTOOL
         env["pos.config"]._icgmotor_setup_gestool_journal()
         cls.gestool_journal = cls.config.icgmotor_journal_id
@@ -242,6 +245,7 @@ class TestPosOrderApi(HttpCase):
         self.assertTrue(self.gestool_journal.refund_sequence)
         self.assertEqual(order.account_move.journal_id, self.gestool_journal)
         self.assertTrue(order.account_move.l10n_es_is_simplified)
+        self.assertTrue(order.is_l10n_es_simplified_invoice)
         self.assertEqual(order.user_id, self.user)
         # TPV sin tarifa: la tarifa por defecto (la primera)
         self.assertEqual(
@@ -282,6 +286,7 @@ class TestPosOrderApi(HttpCase):
         order = self._order("TK-2")
         self.assertEqual(order.partner_id, self.customer)
         self.assertFalse(order.account_move.l10n_es_is_simplified)
+        self.assertFalse(order.is_l10n_es_simplified_invoice)
         self.assertEqual(order.account_move.journal_id, self.gestool_journal)
         self.assertAlmostEqual(order.amount_paid, 33.20)
         self.assertAlmostEqual(order.amount_return, 6.80)
