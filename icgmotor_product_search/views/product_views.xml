@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0) -->
+<!--
+    El campo "Producto" de las búsquedas estándar combina nombre, referencia y
+    código de barras con '|': con 1,5 M de artículos PostgreSQL no puede
+    combinar los índices y recorre la tabla entera (~10 s). display_name hace
+    la misma búsqueda como UNION de consultas indexadas.
+-->
+<odoo>
+    <record id="product_template_search_view" model="ir.ui.view">
+        <field name="name">product.template.search.icgmotor_product_search</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_search_view" />
+        <field name="arch" type="xml">
+            <field name="name" position="attributes">
+                <attribute name="filter_domain">[('display_name', 'ilike', self)]</attribute>
+            </field>
+        </field>
+    </record>
+
+    <record id="product_search_form_view" model="ir.ui.view">
+        <field name="name">product.product.search.icgmotor_product_search</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="product.product_search_form_view" />
+        <field name="arch" type="xml">
+            <field name="name" position="attributes">
+                <attribute name="filter_domain">[('display_name', 'ilike', self)]</attribute>
+            </field>
+        </field>
+    </record>
+
+    <record id="product_view_search_catalog" model="ir.ui.view">
+        <field name="name">product.product.search.catalog.icgmotor_product_search</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="product.product_view_search_catalog" />
+        <field name="arch" type="xml">
+            <field name="name" position="attributes">
+                <attribute name="filter_domain">[('display_name', 'ilike', self)]</attribute>
+            </field>
+        </field>
+    </record>
+</odoo>
