@@ -3,9 +3,10 @@ from odoo import api, models
 from odoo.tools import SQL
 
 LIKE_OPERATORS = ("ilike", "like")
-# Por debajo de 3 caracteres el índice trigram no sirve y buscar el código de
-# barras "contiene" recorrería toda la tabla.
-MIN_BARCODE_CHARS = 3
+# Coincidencia parcial del código de barras solo con 8 caracteres o más: casi
+# todos los EAN españoles empiezan por 8435, y "8435" devolvía ~190.000
+# artículos (de 0,02 s a 10 s). El código completo se encuentra siempre.
+MIN_BARCODE_CHARS = 8
 
 
 class ProductProduct(models.Model):
@@ -20,7 +21,8 @@ class ProductProduct(models.Model):
         búsqueda estándar de productos también encontraba códigos de barras
         parciales ('8435...'), pero con un OR que recorre toda la tabla. Para
         no perder esa coincidencia se añade a la UNION otra consulta más,
-        que usa el índice trigram de ``barcode``.
+        que usa el índice trigram de ``barcode``, solo a partir de
+        ``MIN_BARCODE_CHARS`` caracteres.
         """
         domain = super()._search_display_name(operator, value)
         if (

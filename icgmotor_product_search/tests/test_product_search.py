@@ -69,7 +69,7 @@ class TestProductSearch(TransactionCase):
 
     def test_template_same_results_as_standard(self):
         Template = self.env["product.template"]
-        for term in ("ICGTEST", "freno", "ICGTST-FA", "fa-002", "8435999",
+        for term in ("ICGTEST", "freno", "ICGTST-FA", "fa-002", "84359990",
                      "8435999000017", "limpiaparabrisas", "no-existe-xyz"):
             standard = Template.search(
                 with_value(STANDARD_TEMPLATE_DOMAIN, term)
@@ -83,7 +83,7 @@ class TestProductSearch(TransactionCase):
     def test_product_same_results_as_standard(self):
         Product = self.env["product.product"]
         variants = self.all.product_variant_ids
-        for term in ("ICGTEST", "freno", "ICGTST-FR", "8435999", "000031",
+        for term in ("ICGTEST", "freno", "ICGTST-FR", "84359990", "00000031",
                      "no-existe-xyz"):
             standard = Product.search(
                 with_value(STANDARD_PRODUCT_DOMAIN, term)
@@ -102,10 +102,11 @@ class TestProductSearch(TransactionCase):
         self.assertNotIn(self.other.product_variant_id, found)
 
     def test_short_value_skips_partial_barcode(self):
-        # Menos de 3 caracteres: sin coincidencia parcial de código de barras
-        # (el índice trigram no sirve), pero el resto de la búsqueda sí.
+        # Menos de 8 caracteres: sin coincidencia parcial de código de barras
+        # (un prefijo como 8435 casa con casi todo el catálogo).
         found = self.env["product.product"].search(
-            [("display_name", "ilike", "84"), ("id", "in", self.all.product_variant_ids.ids)]
+            [("display_name", "ilike", "8435999"),
+             ("id", "in", self.all.product_variant_ids.ids)]
         )
         self.assertFalse(found)
 
