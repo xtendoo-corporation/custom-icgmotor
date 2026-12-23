@@ -6,7 +6,7 @@ productos tardaba ~10 s en cada búsqueda.
 ## Por qué
 
 El campo **Producto** de la búsqueda estándar combina referencia, nombre y
-código de barras con `|` (OR). Aunque cada campo tiene su índice, PostgreSQL no
+código de barras con OR. Aunque cada campo tiene su índice, PostgreSQL no
 puede combinarlos a través de esas subconsultas y recorre la tabla entera.
 
 ## Qué cambia
