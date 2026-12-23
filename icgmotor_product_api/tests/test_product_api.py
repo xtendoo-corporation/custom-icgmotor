@@ -409,3 +409,18 @@ class TestProductApi(HttpCase):
             {"referencia": "TPV-1", "nombre": "Sin indicar"}]})
         self.assertEqual(data["resultados"][0]["resultado"], "sin_cambios", data)
         self.assertFalse(self._product("TPV-1").available_in_pos)
+
+    def test_products_without_chatter(self):
+        status, data = self._call("POST", "/products", {"articulos": [
+            {"referencia": "CHAT-1", "nombre": "Sin chatter", "precio_venta": 10}]})
+        self.assertTrue(data["success"], data)
+        template = self._product("CHAT-1")
+        status, data = self._call("POST", "/products", {"articulos": [
+            {"referencia": "CHAT-1", "precio_venta": 12}]})
+        self.assertEqual(data["resultados"][0]["resultado"], "actualizado", data)
+        records = [("product.template", template.id), ("product.product", template.product_variant_id.id)]
+        for model, res_id in records:
+            self.assertFalse(self.env["mail.message"].search_count(
+                [("model", "=", model), ("res_id", "=", res_id)]), model)
+            self.assertFalse(self.env["mail.followers"].search_count(
+                [("res_model", "=", model), ("res_id", "=", res_id)]), model)

@@ -158,7 +158,17 @@ class IcgmotorProductApiController(IcgmotorApiMixin, http.Controller):
         """Procesa cada elemento en su propio savepoint.
 
         Un elemento con error no impide que se guarden los demás.
+
+        Sin chatter: con más de 1,5 millones de artículos, el mensaje
+        "Producto creado" y el seguidor de cada plantilla y variante ocupaban
+        la mitad de la base de datos y ralentizaban cada lote.
         """
+        model = model.with_context(
+            tracking_disable=True,
+            mail_create_nolog=True,
+            mail_create_nosubscribe=True,
+            mail_notrack=True,
+        )
         results = []
         counters = {
             "creado": 0,

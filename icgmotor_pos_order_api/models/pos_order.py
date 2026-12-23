@@ -123,7 +123,10 @@ class PosOrder(models.Model):
         order.action_pos_order_paid()
         order._create_order_picking()
         order._compute_total_cost_in_real_time()
-        order._generate_pos_order_invoice()
+        # Sin PDF: renderizarlo costaba ~4 s por ticket (un lote de 27 tardó
+        # 111 s, al borde del límite de 120 s). Odoo lo genera al imprimir o
+        # enviar la factura.
+        order.with_context(generate_pdf=False)._generate_pos_order_invoice()
 
         if "total" in item:
             expected = get_float(item, "total")

@@ -246,6 +246,9 @@ class TestPosOrderApi(HttpCase):
         self.assertEqual(order.account_move.journal_id, self.gestool_journal)
         self.assertTrue(order.account_move.l10n_es_is_simplified)
         self.assertTrue(order.is_l10n_es_simplified_invoice)
+        self.assertEqual(order.account_move.state, "posted")
+        # Sin PDF al importar (se genera al imprimir o enviar)
+        self.assertFalse(order.account_move.invoice_pdf_report_id)
         self.assertEqual(order.user_id, self.user)
         # TPV sin tarifa: la tarifa por defecto (la primera)
         self.assertEqual(

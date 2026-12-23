@@ -1,7 +1,9 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0)
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+from odoo.modules.db import FunctionStatus
 from odoo.tools import float_compare, html2plaintext, is_html_empty, plaintext2html
+from odoo.tools.sql import create_index
 
 from odoo.addons.icgmotor_api.tools import (
     compute_changes,
@@ -45,6 +47,42 @@ DIMENSION_UOMS = {
 }
 DEFAULT_DIMENSION_UOM = "cm"
 
+# Índices para buscar entre más de 1,5 millones de artículos.
+# Las búsquedas "contiene" (ilike) de Odoo van envueltas en unaccent(): solo
+# un índice GIN trigram sobre la misma expresión las evita recorrer la tabla
+# entera (de ~10 s a <1 s). El nombre ya lo indexa Odoo (index='trigram')
+# cuando la base de datos tiene pg_trgm.
+TEMPLATE_SEARCH_INDEXES = {
+    "product_template_default_code_trgm_index": (
+        "gin", ["unaccent(default_code) gin_trgm_ops"], ""),
+    # Orden por defecto de la lista y el kanban de productos (favoritos y
+    # nombre en español): sin él se ordena toda la tabla para mostrar 80.
+    "product_template_list_order_index": (
+        "btree",
+        ["COALESCE(is_favorite, false) DESC", "COALESCE(name->>'es_ES', name->>'en_US')"],
+        "active IS TRUE",
+    ),
+}
+PRODUCT_SEARCH_INDEXES = {
+    "product_product_default_code_trgm_index": (
+        "gin", ["unaccent(default_code) gin_trgm_ops"], ""),
+    "product_product_barcode_trgm_index": (
+        "gin", ["unaccent(barcode) gin_trgm_ops"], ""),
+}
+
+
+def create_search_indexes(env, table, indexes):
+    """Crea los índices que falten (solo si hay pg_trgm y unaccent indexable).
+
+    En producción se crean antes a mano con CREATE INDEX CONCURRENTLY, para
+    no bloquear la tabla: aquí solo se comprueba que existen.
+    """
+    registry = env.registry
+    if not (registry.has_trigram and registry.has_unaccent == FunctionStatus.INDEXABLE):
+        return
+    for name, (method, expressions, where) in indexes.items():
+        create_index(env.cr, name, table, expressions, method=method, where=where)
+
 
 class ProductTemplate(models.Model):
     _inherit = "product.template"
@@ -57,6 +95,10 @@ class ProductTemplate(models.Model):
     # SELECT MAX(pos_sequence): sin índice recorre toda la tabla (~0,6 s por
     # cada artículo que crea GESTOOL).
     pos_sequence = fields.Integer(index=True)
+
+    def init(self):
+        super().init()
+        create_search_indexes(self.env, self._table, TEMPLATE_SEARCH_INDEXES)
 
     # -------------------------------------------------------------------------
     # API
