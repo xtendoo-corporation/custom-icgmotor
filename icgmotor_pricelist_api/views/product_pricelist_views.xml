@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0) -->
+<odoo>
+    <record id="product_pricelist_view_form" model="ir.ui.view">
+        <field name="name">product.pricelist.form.icgmotor.gestool</field>
+        <field name="model">product.pricelist</field>
+        <field name="inherit_id" ref="product.product_pricelist_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[hasclass('oe_title')]" position="before">
+                <div class="oe_button_box" name="button_box">
+                    <button
+                        name="action_icgmotor_open_gestool_prices"
+                        type="object"
+                        class="oe_stat_button"
+                        icon="fa-list"
+                        invisible="icgmotor_price_level &lt; 2"
+                    >
+                        <div class="o_stat_info">
+                            <span class="o_stat_text">Precios por artículo</span>
+                            <span class="o_stat_text">(GESTOOL)</span>
+                        </div>
+                    </button>
+                </div>
+            </xpath>
+            <field name="company_id" position="after">
+                <field name="icgmotor_price_level" invisible="not icgmotor_price_level"/>
+            </field>
+            <xpath expr="//page[@name='pricelist_rules']/field[@name='item_ids']" position="before">
+                <div class="alert alert-info" role="status" invisible="icgmotor_price_level != 1">
+                    Tarifa del precio 1 de GESTOOL: usa el precio de venta de cada artículo,
+                    que se actualiza desde GESTOOL. Las reglas de abajo se aplican por encima.
+                </div>
+                <div class="alert alert-info" role="status" invisible="icgmotor_price_level &lt; 2">
+                    Los precios por artículo que llegan de GESTOOL no se listan aquí (son más de
+                    un millón): consúltalos con el botón «Precios por artículo» o en la pestaña
+                    Precios de cada artículo. Las reglas de abajo se aplican a los artículos
+                    que no tienen precio de GESTOOL en esta tarifa.
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_pricelist_item_gestool_list" model="ir.ui.view">
+        <field name="name">product.pricelist.item.list.icgmotor.gestool</field>
+        <field name="model">product.pricelist.item</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <list string="Precios de GESTOOL" default_order="id desc" create="false">
+                <field name="product_tmpl_id" string="Artículo"/>
+                <field name="fixed_price" string="Precio"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="write_date" string="Actualizado" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="product_pricelist_item_gestool_search" model="ir.ui.view">
+        <field name="name">product.pricelist.item.search.icgmotor.gestool</field>
+        <field name="model">product.pricelist.item</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <search string="Precios de GESTOOL">
+                <field name="product_tmpl_id" string="Artículo"/>
+                <field name="fixed_price" string="Precio"/>
+            </search>
+        </field>
+    </record>
+</odoo>
