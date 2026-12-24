@@ -5,7 +5,7 @@
         "Carga y actualiza desde GESTOOL los 6 precios de cada artículo en las "
         "tarifas Precio 1 a Precio 6, en una sola pasada por los artículos."
     ),
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Sales/Sales",
     "author": "Xtendoo",
     "website": "https://www.xtendoo.es",

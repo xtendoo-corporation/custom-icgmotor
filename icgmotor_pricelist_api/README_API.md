@@ -172,10 +172,12 @@ ordenada por referencia:
 
 ## En Odoo
 
-- *Ventas > Productos > Tarifas*: «Precio 1» … «Precio 6». Con más de un millón de
-  líneas por tarifa, los precios de GESTOOL **no** se listan en la pestaña de
-  reglas de la tarifa: se ven con el botón **Precios por artículo** (con búsqueda
-  por artículo) y en la pestaña **Precios** de cada artículo.
+- *Ventas > Productos > Tarifas*: «Precio 1» … «Precio 6». El botón **Artículos**
+  de cada tarifa abre todas sus líneas, de GESTOOL y manuales, de 80 en 80, con
+  búsqueda por artículo y filtros «Precios de GESTOOL» / «Reglas manuales». La
+  pestaña de reglas de la ficha solo muestra las manuales: Odoo no la pagina y no
+  puede cargar más de un millón de líneas. Los precios de un artículo se ven
+  también en la pestaña **Precios** de su ficha.
 - En cada tarifa se pueden añadir reglas propias (por categoría, globales…): se
   aplican a los artículos que no tienen precio de GESTOOL en esa tarifa.
 - Si se edita a mano un precio de GESTOOL, la siguiente actualización desde

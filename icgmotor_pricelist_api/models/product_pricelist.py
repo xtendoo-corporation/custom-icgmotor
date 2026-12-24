@@ -33,10 +33,12 @@ class ProductPricelist(models.Model):
     )
 
     def _domain_item_ids(self):
-        # Las líneas de GESTOOL (hasta 1,5 millones por tarifa) no se cargan
-        # en la ficha de la tarifa ni donde Odoo recorre pricelist.item_ids
-        # (p. ej. al facturar cada línea de un ticket del TPV). El cálculo de
-        # precios no usa item_ids: busca las reglas directamente.
+        # Las líneas de GESTOOL (hasta 1,5 millones por tarifa) no caben en
+        # pricelist.item_ids: la pestaña Reglas de la ficha trae al navegador
+        # todos los ids del one2many (con 1,5 M la consulta pasa de 5 minutos)
+        # y Odoo recorre item_ids al facturar cada línea de un ticket del TPV.
+        # Todas las líneas de la tarifa se ven con el botón «Artículos»
+        # (lista paginada). El cálculo de precios no usa item_ids.
         return [*super()._domain_item_ids(), ("icgmotor_gestool", "=", False)]
 
     @api.model
@@ -77,11 +79,12 @@ class ProductPricelist(models.Model):
         # Sin sudo para quien llama
         return {level: pricelist.with_env(self.env) for level, pricelist in found.items()}
 
-    def action_icgmotor_open_gestool_prices(self):
+    def action_icgmotor_open_items(self):
+        """Todas las líneas de la tarifa (de GESTOOL y manuales), paginadas."""
         self.ensure_one()
         return {
             "type": "ir.actions.act_window",
-            "name": _("%s: precios por artículo", self.name),
+            "name": _("%s: artículos", self.name),
             "res_model": "product.pricelist.item",
             "view_mode": "list,form",
             "views": [
@@ -91,6 +94,6 @@ class ProductPricelist(models.Model):
             "search_view_id": self.env.ref(
                 "icgmotor_pricelist_api.product_pricelist_item_gestool_search"
             ).id,
-            "domain": [("pricelist_id", "=", self.id), ("icgmotor_gestool", "=", True)],
-            "context": {"default_pricelist_id": self.id, "create": False},
+            "domain": [("pricelist_id", "=", self.id)],
+            "context": {"default_pricelist_id": self.id},
         }

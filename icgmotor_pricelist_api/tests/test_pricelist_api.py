@@ -108,9 +108,21 @@ class TestPricelistApi(HttpCase):
             {"referencia": "PRL-B", "precio_6": None}]})
         self.assertEqual(data["resultados"][0]["resultado"], "sin_cambios", data)
 
-        # Las líneas de GESTOOL no se cargan en la ficha de la tarifa, sí en la del artículo
-        self.assertFalse(self.pricelists[2].item_ids & self._items(a))
+        # Las líneas de GESTOOL no se cargan en la pestaña Reglas de la tarifa,
+        # sí en la del artículo y en el botón «Artículos» (junto a las manuales)
+        pricelist = self.pricelists[2]
+        manual = self.env["product.pricelist.item"].create(
+            {"pricelist_id": pricelist.id, "compute_price": "percentage", "percent_price": 5}
+        )
+        self.assertFalse(pricelist.item_ids & self._items(a))
+        self.assertIn(manual, pricelist.item_ids)
         self.assertEqual(a.pricelist_rule_ids & self._items(a), self._items(a))
+        action = pricelist.action_icgmotor_open_items()
+        listed = self.env["product.pricelist.item"].search(action["domain"])
+        self.assertIn(manual, listed)
+        self.assertTrue(self._items(a).filtered(lambda i: i.pricelist_id == pricelist) <= listed)
+        self.assertEqual(listed.pricelist_id, pricelist)
+        manual.unlink()
 
         # Consulta
         status, data = self._call("GET", "/prices", params={"referencia": "PRL-A"})

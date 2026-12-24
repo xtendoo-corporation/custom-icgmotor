@@ -43,17 +43,18 @@ class ProductPricelistItem(models.Model):
             unique=True,
             where="icgmotor_gestool IS TRUE",
         )
-        # Botón «Precios por artículo»: últimas líneas de una tarifa (ORDER BY
-        # id DESC LIMIT 80) sin ordenar 1,5 M de filas.
+        # Botón «Artículos»: líneas de una tarifa de 80 en 80 (ORDER BY id DESC
+        # LIMIT 80), todas o solo las de GESTOOL, sin ordenar 1,5 M de filas.
+        # Sustituye al índice parcial de la 19.0.1.0.0 (solo GESTOOL).
         create_index(
             self.env.cr,
-            "product_pricelist_item_icgmotor_gestool_list_index",
+            "product_pricelist_item_pricelist_id_id_index",
             self._table,
             ["pricelist_id", "id"],
-            where="icgmotor_gestool IS TRUE",
         )
-        # Ficha de la tarifa y pricelist.item_ids: solo las reglas que no son
-        # de GESTOOL (misma condición que genera el ORM para el dominio).
+        self.env.cr.execute("DROP INDEX IF EXISTS product_pricelist_item_icgmotor_gestool_list_index")
+        # Pestaña Reglas de la ficha y pricelist.item_ids: solo las reglas que
+        # no son de GESTOOL (misma condición que genera el ORM para el dominio).
         create_index(
             self.env.cr,
             "product_pricelist_item_icgmotor_manual_index",

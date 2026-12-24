@@ -9,15 +9,13 @@
             <xpath expr="//div[hasclass('oe_title')]" position="before">
                 <div class="oe_button_box" name="button_box">
                     <button
-                        name="action_icgmotor_open_gestool_prices"
+                        name="action_icgmotor_open_items"
                         type="object"
                         class="oe_stat_button"
                         icon="fa-list"
-                        invisible="icgmotor_price_level &lt; 2"
                     >
                         <div class="o_stat_info">
-                            <span class="o_stat_text">Precios por artículo</span>
-                            <span class="o_stat_text">(GESTOOL)</span>
+                            <span class="o_stat_text">Artículos</span>
                         </div>
                     </button>
                 </div>
@@ -31,10 +29,10 @@
                     que se actualiza desde GESTOOL. Las reglas de abajo se aplican por encima.
                 </div>
                 <div class="alert alert-info" role="status" invisible="icgmotor_price_level &lt; 2">
-                    Los precios por artículo que llegan de GESTOOL no se listan aquí (son más de
-                    un millón): consúltalos con el botón «Precios por artículo» o en la pestaña
-                    Precios de cada artículo. Las reglas de abajo se aplican a los artículos
-                    que no tienen precio de GESTOOL en esta tarifa.
+                    Aquí solo aparecen las reglas manuales. Para ver <b>todos los artículos</b> de la
+                    tarifa, también los precios que llegan de GESTOOL (más de un millón), pulsa el
+                    botón «Artículos» de arriba. Las reglas manuales se aplican a los artículos que
+                    no tienen precio de GESTOOL en esta tarifa.
                 </div>
             </xpath>
         </field>
@@ -45,10 +43,16 @@
         <field name="model">product.pricelist.item</field>
         <field name="priority">100</field>
         <field name="arch" type="xml">
-            <list string="Precios de GESTOOL" default_order="id desc" create="false">
+            <list string="Artículos de la tarifa" default_order="id desc">
                 <field name="product_tmpl_id" string="Artículo"/>
-                <field name="fixed_price" string="Precio"/>
+                <field name="name" string="Aplicado a" optional="hide"/>
+                <field name="price" string="Precio"/>
+                <field name="fixed_price" column_invisible="True"/>
                 <field name="currency_id" column_invisible="True"/>
+                <field name="min_quantity" optional="hide"/>
+                <field name="date_start" optional="hide"/>
+                <field name="date_end" optional="hide"/>
+                <field name="icgmotor_gestool" string="GESTOOL" optional="show"/>
                 <field name="write_date" string="Actualizado" optional="show"/>
             </list>
         </field>
@@ -59,9 +63,11 @@
         <field name="model">product.pricelist.item</field>
         <field name="priority">100</field>
         <field name="arch" type="xml">
-            <search string="Precios de GESTOOL">
+            <search string="Artículos de la tarifa">
                 <field name="product_tmpl_id" string="Artículo"/>
-                <field name="fixed_price" string="Precio"/>
+                <field name="fixed_price" string="Precio fijo"/>
+                <filter name="gestool" string="Precios de GESTOOL" domain="[('icgmotor_gestool', '=', True)]"/>
+                <filter name="manual" string="Reglas manuales" domain="[('icgmotor_gestool', '=', False)]"/>
             </search>
         </field>
     </record>
