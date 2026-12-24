@@ -138,11 +138,17 @@ class ProductTemplate(models.Model):
             else:
                 vals["barcode"] = barcode
         if "familia" in item:
-            family_code = get_str(item, "familia", required=True)
-            family = self._icgmotor_find_family(family_code)
-            if not family:
-                raise UserError(f"No existe la familia con código '{family_code}'.")
-            vals["categ_id"] = family.id
+            # Sin familia (null / "") o con una familia que no existe en Odoo,
+            # el artículo se guarda igualmente sin familia (con aviso si el
+            # código no existe), para no perder el artículo ni sus precios.
+            family_code = get_str(item, "familia", allow_empty=True)
+            family = self._icgmotor_find_family(family_code) if family_code else False
+            if family_code and not family:
+                warnings.append(
+                    f"No existe la familia con código '{family_code}': "
+                    "artículo guardado sin familia."
+                )
+            vals["categ_id"] = family.id if family else False
         for key, fname in FLOAT_FIELDS.items():
             if key in item:
                 vals[fname] = get_float(item, key)

@@ -185,3 +185,14 @@ class TestPricelistApi(HttpCase):
         new = self.env["product.template"].search([("default_code", "=", "PRL-NEW")])
         self.assertEqual([self._price(n, new) for n in range(1, 7)], [50, 45, 50, 50, 50, 30])
         self.assertEqual(self._price(3, self.product_b), 8)
+
+        # Con una familia que no existe, el artículo y sus precios se guardan
+        # sin familia
+        status, data = self._call("POST", "/products", {"articulos": [
+            {"referencia": "PRL-NOFAM", "nombre": "Sin familia", "familia": "NOEXISTE",
+             "precio_venta": 20, "precio_4": 15}]})
+        self.assertEqual(data["resultados"][0]["resultado"], "creado", data)
+        self.assertTrue(data["resultados"][0]["avisos"], data)
+        nofam = self.env["product.template"].search([("default_code", "=", "PRL-NOFAM")])
+        self.assertFalse(nofam.categ_id)
+        self.assertEqual([self._price(n, nofam) for n in range(1, 7)], [20, 20, 20, 15, 20, 20])

@@ -5,7 +5,7 @@
         "Endpoints JSON para que un programa externo consulte, cree y "
         "modifique artículos, familias y tipos de artículo."
     ),
-    "version": "19.0.1.2.0",
+    "version": "19.0.1.2.1",
     "category": "Sales/Point of Sale",
     "author": "Xtendoo",
     "website": "https://www.xtendoo.es",

@@ -216,7 +216,6 @@ class TestProductApi(HttpCase):
             {
                 "articulos": [
                     {"referencia": "TREF-ERR1"},  # falta nombre
-                    {"referencia": "TREF-ERR2", "nombre": "X", "familia": "NOEXISTE"},
                     {"referencia": "TREF-ERR3", "nombre": "X", "porcentaje_iva": 99},
                     {"referencia": "TREF-ERR4", "nombre": "X", "tipo": "raro"},
                     {"referencia": "TREF-ERR5", "nombre": "X", "precio_venta": "abc"},
@@ -224,10 +223,45 @@ class TestProductApi(HttpCase):
                 ]
             },
         )
-        self.assertEqual(data["errores"], 6, data)
+        self.assertEqual(data["errores"], 5, data)
         self.assertFalse(
             self.env["product.template"].search([("default_code", "like", "TREF-ERR")])
         )
+
+    def test_products_without_family(self):
+        self._call("POST", "/families", {"familias": [{"codigo": "TFAM1", "nombre": "Frenos"}]})
+        status, data = self._call(
+            "POST",
+            "/products",
+            {
+                "articulos": [
+                    {"referencia": "TFAM-A", "nombre": "X", "familia": "NOEXISTE"},
+                    {"referencia": "TFAM-B", "nombre": "X", "familia": None},
+                    {"referencia": "TFAM-C", "nombre": "X", "familia": ""},
+                    {"referencia": "TFAM-D", "nombre": "X"},
+                    {"referencia": "TFAM-E", "nombre": "X", "familia": "TFAM1"},
+                ]
+            },
+        )
+        self.assertEqual(data["errores"], 0, data)
+        self.assertEqual(data["creados"], 5, data)
+        results = data["resultados"]
+        self.assertEqual(
+            results[0]["avisos"],
+            ["No existe la familia con código 'NOEXISTE': artículo guardado sin familia."],
+        )
+        self.assertFalse(any(r.get("avisos") for r in results[1:]), results)
+        for ref in ("TFAM-A", "TFAM-B", "TFAM-C", "TFAM-D"):
+            self.assertFalse(self._product(ref).categ_id, ref)
+        self.assertEqual(self._product("TFAM-E").categ_id.external_code, "TFAM1")
+
+        # Un artículo con familia pasa a no tenerla si llega sin ella o con una
+        # que no existe
+        status, data = self._call("POST", "/products", {"articulos": [
+            {"referencia": "TFAM-E", "familia": "OTRA-NOEXISTE"}]})
+        self.assertEqual(data["resultados"][0]["resultado"], "actualizado", data)
+        self.assertTrue(data["resultados"][0]["avisos"])
+        self.assertFalse(self._product("TFAM-E").categ_id)
 
     def test_user_without_rights(self):
         self.token.user_id = new_test_user(self.env, login="icgmotor_no_rights")

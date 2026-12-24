@@ -82,7 +82,7 @@ Respuesta de un lote:
      "avisos": ["No existe ningún contacto con referencia '0000999' (ni 'P0000999'): artículo guardado sin proveedor."]},
     {"indice": 1, "referencia": "NUEVO-1", "resultado": "creado", "id": 25},
     {"indice": 2, "referencia": "NUEVO-2", "resultado": "error",
-     "mensaje": "No existe la familia con código 'XX'."}
+     "mensaje": "El campo 'nombre' es obligatorio y no puede estar vacío."}
   ]
 }
 ```
@@ -149,7 +149,7 @@ el código en lugar de crear otra.
 | `referencia`          | texto         | `Codigo`   | **Clave.** Referencia interna del artículo en Odoo. |
 | `nombre`              | texto         | `Nombre`   | Obligatorio al crear. |
 | `codigo_barras`       | texto / null  | `CODEBAR`  | EAN. `null`, `""` o solo ceros (`"0"`) = sin código. Si ya lo tiene otro artículo, el artículo se guarda igualmente **sin cambiar el código de barras** y se devuelve un aviso. |
-| `familia`             | texto         | `FAMILIA`  | `codigo` de una familia existente. Si no existe tal cual, se prueba sin los puntos finales (`ELE.ELUC.1.` → `ELE.ELUC.1`). |
+| `familia`             | texto / null  | `FAMILIA`  | `codigo` de una familia existente. Si no existe tal cual, se prueba sin los puntos finales (`ELE.ELUC.1.` → `ELE.ELUC.1`). `null` o `""` = sin familia. Si la familia no existe en Odoo, el artículo (y sus precios) se guarda **sin familia** y se devuelve un aviso. |
 | `tipo_articulo`       | texto / null  | `CCODTIP`  | `codigo` de un tipo de artículo existente (`/types`). `null` o `""` lo quita. |
 | `tipo`                | texto         | –          | `almacenable` (controla stock), `consumible` o `servicio`. Si no se envía al crear: `consumible`. |
 | `precio_venta`        | número        | `pVenta1`  | Precio de venta sin IVA. |
