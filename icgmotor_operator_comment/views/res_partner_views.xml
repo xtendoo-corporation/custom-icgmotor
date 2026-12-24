@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0) -->
+<odoo>
+    <record id="view_partner_form" model="ir.ui.view">
+        <field name="name">res.partner.form.icgmotor.operator.comment</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="/form/sheet" position="before">
+                <div class="alert alert-warning mb-0 text-break" role="alert"
+                     style="white-space: pre-line;"
+                     invisible="not icgmotor_show_comment or not icgmotor_comment">
+                    <i class="fa fa-exclamation-triangle me-1" title="Aviso"/>
+                    <field name="icgmotor_comment" readonly="1" nolabel="1" class="d-inline"/>
+                </div>
+            </xpath>
+            <xpath expr="//page[@name='contact_addresses']" position="after">
+                <page string="Comentario operario" name="icgmotor_operator_comment">
+                    <group>
+                        <field name="icgmotor_show_comment"/>
+                    </group>
+                    <field name="icgmotor_comment" nolabel="1"
+                           placeholder="Comentario que verá el operario al seleccionar este contacto (TPV, pedidos, facturas, albaranes, consulta de precios)…"/>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
