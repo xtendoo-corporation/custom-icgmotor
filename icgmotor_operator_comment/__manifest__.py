@@ -23,6 +23,11 @@
         "views/res_partner_views.xml",
         "views/product_template_views.xml",
     ],
+    "assets": {
+        "web.assets_tests": [
+            "icgmotor_operator_comment/static/tests/tours/*.js",
+        ],
+    },
     "installable": True,
     "application": False,
     "auto_install": False,
